@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJSONFromResponse } from '@/lib/utils/ai-response-filter';
-import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
+import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
 
 interface LocalInsights {
   destination: string;
@@ -134,12 +134,12 @@ QUALITY REQUIREMENTS:
 
     const systemMessage = "You are a world-class local destination expert with deep cultural knowledge, current market intelligence, and insider access to authentic local experiences. You specialize in providing practical, actionable travel advice that helps visitors experience destinations like informed locals. Your expertise covers cultural customs, seasonal patterns, local events, budget strategies, and hidden gems. You respond with ONLY valid JSON - no explanations, no reasoning, no thinking blocks.";
 
-    const response = await createChatCompletionWithFallback(
+    const response = await createChatCompletion(
       [
         { role: "system", content: systemMessage },
         { role: "user", content: prompt }
       ],
-      "deepseek-r1-distill-llama-70b",
+      AI_MODELS.fast,
       0.3,
       1500
     );

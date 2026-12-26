@@ -39,32 +39,20 @@ export function extractJSONFromResponse(response: string): string | null {
   
   if (!cleaned) return null;
   
-  
-  const arrayMatch = cleaned.match(/\[[\s\S]*?\]/);
-  if (arrayMatch) {
-    try {
-      
-      JSON.parse(arrayMatch[0]);
-      return arrayMatch[0];
-    } catch {
-      
-    }
+  // Try parsing the entire cleaned response first (ideal case)
+  try {
+    JSON.parse(cleaned);
+    return cleaned;
+  } catch {
+    // Not valid JSON as-is, need to extract
   }
   
+  // Use bracket-balanced parsing to find the largest valid JSON structure.
+  // This correctly handles deeply nested objects/arrays unlike regex.
+  const result = findLargestValidJSON(cleaned);
+  if (result) return result;
   
-  const objectMatch = cleaned.match(/\{[\s\S]*?\}/);
-  if (objectMatch) {
-    try {
-      
-      JSON.parse(objectMatch[0]);
-      return objectMatch[0];
-    } catch {
-      
-      return findLargestValidJSON(cleaned);
-    }
-  }
-  
-  return findLargestValidJSON(cleaned);
+  return null;
 }
 
 

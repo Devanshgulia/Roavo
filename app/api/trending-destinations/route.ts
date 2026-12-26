@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
+import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
 
 export async function GET(request: Request) {
   try {
@@ -44,14 +44,14 @@ export async function GET(request: Request) {
       attempts++;
       
       try {
-        const responseContent = await createChatCompletionWithFallback(
+        const responseContent = await createChatCompletion(
           [
             {
               role: "user",
               content: prompt,
             },
           ],
-          "llama3-70b-8192",
+          AI_MODELS.fast,
           page === 1 ? 0.5 : 0.7,
           1024
         );

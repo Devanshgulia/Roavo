@@ -573,61 +573,23 @@ function PlannerPageClient() {
 
       const analyzeTripDescription = async () => {
         try {
-          const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          const response = await fetch('/api/analyze-trip', {
             method: 'POST',
-            headers: {
-              'Authorization': `Bearer ${process.env.GROQ_API_KEY}`,
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              model: 'deepseek-r1-distill-llama-70b',
-              messages: [
-                {
-                  role: 'system',
-                  content: 'You are an expert travel analyst. Analyze trip descriptions to extract detailed travel preferences. Return ONLY valid JSON with no explanations.'
-                },
-                {
-                  role: 'user',
-                  content: `Analyze this trip description and extract detailed preferences: "${tripDescription}"
-                  
-                  Return JSON in this format:
-                  {
-                    "budget": "budget|moderate|premium",
-                    "travelStyle": "relaxed|balanced|active|adventurous|cultural|foodie",
-                    "interests": ["array", "of", "specific", "interests"],
-                    "accommodation": "budget|best|premium",
-                    "transportPreference": "budget|best|premium",
-                    "dietaryRestrictions": "none|vegetarian|vegan|halal|kosher|gluten-free|other",
-                    "groupType": "solo|couple|family|friends",
-                    "specialNeeds": "accessibility or other special requirements"
-                  }`
-                }
-              ],
-              max_tokens: 500,
-              temperature: 0.3
-            })
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ description: tripDescription })
           });
 
           if (response.ok) {
-            const data = await response.json();
-            const content = data.choices[0]?.message?.content;
-            if (content) {
-              try {
-                const parsed = JSON.parse(content);
-                if (parsed.interests && Array.isArray(parsed.interests) && parsed.interests.length > 0) {
-                  setDetectedInterests(parsed.interests);
-                  setSelectedInterests(parsed.interests);
-                }
-                return parsed;
-              } catch (e) {
-                console.error('Failed to parse preferences:', e);
-              }
+            const parsed = await response.json();
+            if (parsed.interests && Array.isArray(parsed.interests) && parsed.interests.length > 0) {
+              setDetectedInterests(parsed.interests);
+              setSelectedInterests(parsed.interests);
             }
+            return parsed;
           }
         } catch (error) {
           console.error('Error analyzing trip description:', error);
         }
-
 
         return {
           budget: 'moderate',

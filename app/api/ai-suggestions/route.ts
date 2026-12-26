@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJSONFromResponse } from '@/lib/utils/ai-response-filter';
-import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
+import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
 
 export async function POST(request: NextRequest) {
   try {
@@ -58,12 +58,12 @@ QUALITY STANDARDS:
 
     const systemMessage = "You are a destination expertise specialist with encyclopedic knowledge of global travel destinations and deep understanding of how different travel styles affect activity preferences. You excel at creating personalized, destination-specific interest categories that inspire travelers and highlight authentic local experiences. Your expertise covers cultural nuances, seasonal considerations, hidden gems, and travel logistics. You respond with ONLY valid JSON - no explanations, no reasoning, no thinking blocks.";
 
-    const response = await createChatCompletionWithFallback(
+    const response = await createChatCompletion(
       [
         { role: "system", content: systemMessage },
         { role: "user", content: prompt }
       ],
-      "deepseek-r1-distill-llama-70b",
+      AI_MODELS.fast,
       0.3,
       1000
     );

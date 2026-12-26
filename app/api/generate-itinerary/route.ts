@@ -5,10 +5,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { Destination, BookingLinks, StructuredItinerary, BookingLink } from '@/types/travel';
 import { extractJSONFromResponse } from '@/lib/utils/ai-response-filter';
-import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
+import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
+import { generateItineraryData } from '@/lib/itinerary/generate';
 
 
-const FIRECRAWL_API_URL = process.env.FIRECRAWL_API_URL ?? 'https://api.firecrawl.dev/v1';
+const FIRECRAWL_API_URL = process.env.FIRECRAWL_API_URL ?? 'https://api.firecrawl.dev/v2';
 const FIRECRAWL_API_KEY = process.env.FIRECRAWL_API_KEY;
 
 interface ScrapedAccommodationData {
@@ -61,10 +62,10 @@ async function fetchSearch(query: string, limit = 3): Promise<Array<{ title: str
       console.error('Firecrawl search failed:', json);
       return [];
     }
-    return (json.data as Array<{ title: string; url: string; description: string }>).map(item => ({
+    return ((json.data?.web ?? []) as Array<{ title: string; url: string; description?: string }>).map(item => ({
       title: item.title,
       url: item.url,
-      description: item.description
+      description: (item.description ?? '').replace(/[#*\s]+/g, ' ').trim().slice(0, 200)
     }));
   } catch (error) {
     console.error('Error during Firecrawl search:', error);
@@ -111,7 +112,7 @@ async function scrapeAccommodationData(destination: string, checkIn: string, che
 
     const accommodationData: ScrapedAccommodationData[] = [];
 
-    for (const result of searchResults.slice(0, 2)) {
+    for (const result of searchResults.slice(0, 1)) {
       const content = await scrapeUrlContent(result.url);
       if (content) {
         const extractedData = await extractAccommodationDataFromContent(content, destination, budget);
@@ -162,12 +163,12 @@ OUTPUT FORMAT - Return ONLY this JSON array:
 
     const systemMessage = "You are a professional accommodation data analyst with expertise in hospitality market intelligence, pricing analysis, and property assessment. You specialize in extracting accurate, current accommodation information that matches specific budget requirements and traveler needs. Your analysis considers location desirability, amenity value, pricing trends, and guest satisfaction metrics. You respond with ONLY valid JSON - no explanations, no reasoning, no thinking blocks.";
 
-    const response = await createChatCompletionWithFallback(
+    const response = await createChatCompletion(
       [
         { role: "system", content: systemMessage },
         { role: "user", content: prompt }
       ],
-      "deepseek-r1-distill-llama-70b",
+      AI_MODELS.fast,
       0.1,
       1000
     ) || '';
@@ -175,7 +176,7 @@ OUTPUT FORMAT - Return ONLY this JSON array:
     if (jsonString) {
       try {
         const parsed = JSON.parse(jsonString);
-        return Array.isArray(parsed) ? parsed : [];
+        return Array.isArray(parsed) ? parsed.filter(a => a?.name && Array.isArray(a.amenities)) : [];
       } catch (parseError) {
         console.error('JSON parse error for accommodation data:', parseError, 'Raw response:', response.substring(0, 200));
         return [];
@@ -204,7 +205,7 @@ async function scrapeActivityData(destination: string, interests: string[], budg
 
     const activityData: ScrapedActivityData[] = [];
 
-    for (const result of searchResults.slice(0, 2)) {
+    for (const result of searchResults.slice(0, 1)) {
       const content = await scrapeUrlContent(result.url);
       if (content) {
         const extractedData = await extractActivityDataFromContent(content, destination, interests, budget);
@@ -257,12 +258,12 @@ OUTPUT FORMAT - Return ONLY this JSON array:
 
     const systemMessage = "You are a professional activity and experience analyst with expertise in destination-specific attractions, pricing intelligence, and traveler preference matching. You specialize in extracting accurate activity information that aligns with specific interests and budget constraints. Your analysis considers activity quality, booking logistics, pricing accuracy, and authentic local experiences. You respond with ONLY valid JSON - no explanations, no reasoning, no thinking blocks.";
 
-    const response = await createChatCompletionWithFallback(
+    const response = await createChatCompletion(
       [
         { role: "system", content: systemMessage },
         { role: "user", content: prompt }
       ],
-      "deepseek-r1-distill-llama-70b",
+      AI_MODELS.fast,
       0.1,
       1000
     ) || '';
@@ -270,7 +271,7 @@ OUTPUT FORMAT - Return ONLY this JSON array:
     if (jsonString) {
       try {
         const parsed = JSON.parse(jsonString);
-        return Array.isArray(parsed) ? parsed : [];
+        return Array.isArray(parsed) ? parsed.filter(a => a?.name && a.type) : [];
       } catch (parseError) {
         console.error('JSON parse error for activity data:', parseError, 'Raw response:', response.substring(0, 200));
         return [];
@@ -351,12 +352,12 @@ OUTPUT FORMAT - Return ONLY this JSON structure:
 
     const systemMessage = "You are a local destination intelligence specialist with comprehensive knowledge of cultural events, seasonal travel patterns, transportation systems, and authentic local experiences. You excel at extracting current, actionable travel intelligence that helps visitors navigate destinations like locals. Your expertise covers cultural customs, practical logistics, safety considerations, and insider knowledge. You respond with ONLY valid JSON - no explanations, no reasoning, no thinking blocks.";
 
-    const response = await createChatCompletionWithFallback(
+    const response = await createChatCompletion(
       [
         { role: "system", content: systemMessage },
         { role: "user", content: prompt }
       ],
-      "deepseek-r1-distill-llama-70b",
+      AI_MODELS.fast,
       0.1,
       1500
     ) || '';
@@ -408,9 +409,9 @@ async function researchBookingLinks(query: string, limit = 5): Promise<BookingLi
   }));
 }
 
-async function fetchUniqueActivities(destination: string, interests: string[], travelStyle: string): Promise<any[]> {
+async function fetchUniqueActivities(baseUrl: string, destination: string, interests: string[], travelStyle: string): Promise<any[]> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/discover-activities`, {
+    const response = await fetch(`${baseUrl}/api/discover-activities`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -434,9 +435,9 @@ async function fetchUniqueActivities(destination: string, interests: string[], t
   }
 }
 
-async function fetchWeatherData(destination: string): Promise<any> {
+async function fetchWeatherData(baseUrl: string, destination: string): Promise<any> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/weather`, {
+    const response = await fetch(`${baseUrl}/api/weather`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -457,9 +458,9 @@ async function fetchWeatherData(destination: string): Promise<any> {
   }
 }
 
-async function fetchPlacesData(destination: string, interests: string[] = []): Promise<any> {
+async function fetchPlacesData(baseUrl: string, destination: string, interests: string[] = []): Promise<any> {
   try {
-    const response = await fetch(`${process.env.NEXT_PUBLIC_BASE_URL || ''}/api/places`, {
+    const response = await fetch(`${baseUrl}/api/places`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -484,6 +485,8 @@ async function fetchPlacesData(destination: string, interests: string[] = []): P
 export async function POST(request: NextRequest) {
   try {
     const data = await request.json();
+    // Server-side fetch needs a full URL, not just "/api/..."
+    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || request.nextUrl.origin;
 
 
     const validateDate = (dateString: string) => {
@@ -571,14 +574,15 @@ export async function POST(request: NextRequest) {
 
         try {
           const uniqueActivitiesPromise = fetchUniqueActivities(
+            baseUrl,
             destName,
             interests || [],
             travelStyle || 'balanced'
           );
 
-          const weatherPromise = fetchWeatherData(destName);
+          const weatherPromise = fetchWeatherData(baseUrl, destName);
 
-          const placesPromise = fetchPlacesData(destName, interests || []);
+          const placesPromise = fetchPlacesData(baseUrl, destName, interests || []);
 
           const [accommodationData, activityData, localData, uniqueActivities, weatherData, placesData] = await Promise.all([
             scrapeAccommodationData(destName, startDate, endDate, budget),
@@ -616,67 +620,26 @@ export async function POST(request: NextRequest) {
       await Promise.all(scrapingPromises);
     }
 
-    const enhancedContext = destinations.map((dest: Destination) => {
-      const destAccommodations = scrapedData.accommodations.get(dest.name) || [];
-      const destActivities = scrapedData.activities.get(dest.name) || [];
-      const destUniqueActivities = scrapedData.uniqueActivities.get(dest.name) || [];
-      const destLocalData = scrapedData.localInsights.get(dest.name);
-      const destWeatherData = scrapedData.weatherData.get(dest.name);
-      const destPlacesData = scrapedData.placesData.get(dest.name);
+    // Live data for the prompt, kept short to fit Groq's token limit.
+    const contextLimit = Math.floor(4000 / Math.max(1, destinations?.length || 1));
+    const liveData = (destinations || []).map((dest: Destination) => {
+      const weather = scrapedData.weatherData.get(dest.name);
+      const places = scrapedData.placesData.get(dest.name)?.places || [];
+      const hotels = scrapedData.accommodations.get(dest.name) || [];
+      const activities = scrapedData.activities.get(dest.name) || [];
+      const uniqueActivities = scrapedData.uniqueActivities.get(dest.name) || [];
+      const local = scrapedData.localInsights.get(dest.name);
 
-      return `
-REAL-TIME DATA FOR ${dest.name.toUpperCase()}:
-
-🌤️ CURRENT WEATHER CONDITIONS (OpenWeatherMap API - CRITICAL FOR PLANNING):
-${destWeatherData ? `
-Current: ${destWeatherData.current.temperature}°C, ${destWeatherData.current.description}
-Humidity: ${destWeatherData.current.humidity}%, Wind: ${destWeatherData.current.windSpeed} km/h
-5-Day Forecast: ${destWeatherData.forecast.map((day: any) =>
-        `${day.date}: ${day.temperature.min}-${day.temperature.max}°C, ${day.description} (${day.precipitation}% rain)`
-      ).join(' | ')}
-Packing Recommendations: ${destWeatherData.packingRecommendations.join(', ')}
-Travel Tips: ${destWeatherData.travelTips.join(', ')}` : 'Weather data unavailable - check local conditions'}
-
-🏛️ VERIFIED PLACES & ATTRACTIONS (Foursquare API - REAL RATINGS & LOCATIONS):
-${destPlacesData?.places ? `
-Top Attractions: ${destPlacesData.categories.attractions.slice(0, 5).map((place: any) =>
-        `${place.name} (${place.rating ? place.rating + '/10' : 'No rating'}) - ${place.address}`
-      ).join(' | ')}
-Best Dining: ${destPlacesData.categories.dining.slice(0, 3).map((place: any) =>
-        `${place.name} (${place.rating ? place.rating + '/10' : 'No rating'}) - ${place.category}`
-      ).join(' | ')}
-Shopping: ${destPlacesData.categories.shopping.slice(0, 2).map((place: any) =>
-        `${place.name} - ${place.address}`
-      ).join(' | ')}
-Entertainment: ${destPlacesData.categories.entertainment.slice(0, 2).map((place: any) =>
-        `${place.name} - ${place.category}`
-      ).join(' | ')}` : 'Places data unavailable'}
-
-🎯 UNIQUE ACTIVITIES DISCOVERED (Web Search Results - HIGH PRIORITY):
-${destUniqueActivities.map(act =>
-        `- ${act.name}: ${act.description}
-    Category: ${act.category || 'general'} | Duration: ${act.duration || '2-3 hours'} | Cost: ${act.cost || 'Varies'}
-    Booking Required: ${act.bookingRequired ? `Yes (${act.advanceBooking || '1 week'} in advance)` : 'No'}
-    Best For: ${Array.isArray(act.bestFor) ? act.bestFor.join(', ') : (act.bestFor || travelStyle + ' travelers')}
-    Tips: ${act.tips || 'Book in advance for best experience'}`
-      ).join('\n\n')}
-
-CURRENT ACCOMMODATION OPTIONS (Live Data):
-${destAccommodations.map(acc =>
-        `- ${acc.name}: ${acc.priceRange}, Rating: ${acc.rating}/5 (${acc.reviews} reviews), Location: ${acc.location}, Amenities: ${Array.isArray(acc.amenities) ? acc.amenities.join(', ') : 'Standard amenities'}`
-      ).join('\n')}
-
-STANDARD ACTIVITIES & ATTRACTIONS (Live Data):
-${destActivities.map(act =>
-        `- ${act.name} (${act.type}): ${act.price}, Duration: ${act.duration}, Rating: ${act.rating}/5 (${act.reviews} reviews), Booking: ${act.bookingRequired ? 'Required' : 'Not Required'}`
-      ).join('\n')}
-
-LOCAL INSIGHTS & CURRENT CONDITIONS:
-Weather Tips: ${destLocalData?.weatherTips || 'Check current weather conditions'}
-Current Events: ${Array.isArray(destLocalData?.currentEvents) ? destLocalData.currentEvents.map(event => `${event.name} (${event.date}): ${event.description} - ${event.cost}`).join(', ') : 'No major events found'}
-Local Tips: ${Array.isArray(destLocalData?.localInsights) ? destLocalData.localInsights.join(', ') : 'General travel tips apply'}
-Transport Updates: ${Array.isArray(destLocalData?.transportUpdates) ? destLocalData.transportUpdates.join(', ') : 'Standard transport options available'}
-      `.trim();
+      return [
+        `${dest.name}:`,
+        weather && `Weather now (may differ on the travel dates): ${weather.current.temperature}°C, ${weather.current.description}`,
+        hotels.length > 0 && `Hotels: ${hotels.slice(0, 3).map(h => `${h.name} (${h.priceRange})`).join('; ')}`,
+        places.length > 0 && `Places: ${places.slice(0, 8).map((p: any) => p.name).join('; ')}`,
+        activities.length > 0 && `Activities: ${activities.map(a => `${a.name} (${a.price})`).join('; ')}`,
+        uniqueActivities.length > 0 && `Unique activities: ${uniqueActivities.slice(0, 8).map(a => `${a.name} (${a.cost || 'cost varies'})`).join('; ')}`,
+        local?.currentEvents?.length && `Events: ${local.currentEvents.slice(0, 3).map(e => `${e.name} (${e.date})`).join('; ')}`,
+        local?.localInsights?.length && `Local tips: ${local.localInsights.slice(0, 4).join('; ')}`
+      ].filter(Boolean).join('\n').slice(0, contextLimit);
     }).join('\n\n');
 
     const enhanceItineraryWithScrapedData = (itineraryData: any, budgetParams: any, tripDays: number) => {
@@ -760,12 +723,12 @@ Transport Updates: ${Array.isArray(destLocalData?.transportUpdates) ? destLocalD
           if (destActivities.length > 0) {
             day.activities = day.activities.map((activity: any) => {
               const matchingActivity = destActivities.find(scraped =>
-                scraped.name.toLowerCase().includes(activity.name.toLowerCase().split(' ')[0]) ||
-                activity.name.toLowerCase().includes(scraped.name.toLowerCase().split(' ')[0])
+                scraped.name.toLowerCase().includes(activity.name.toLowerCase()) ||
+                activity.name.toLowerCase().includes(scraped.name.toLowerCase())
               );
 
-              if (matchingActivity) {
-                activity.cost = matchingActivity.price;
+              if (matchingActivity?.rating && matchingActivity.reviews) {
+                activity.cost = matchingActivity.price || activity.cost;
                 activity.tips = `${activity.tips} | Real rating: ${matchingActivity.rating}/5 (${matchingActivity.reviews} reviews)`;
                 activity.realRating = `${matchingActivity.rating}/5`;
                 activity.scrapedData = true;
@@ -1034,13 +997,6 @@ Transport Updates: ${Array.isArray(destLocalData?.transportUpdates) ? destLocalD
     const budgetGuidance = getBudgetGuidance(budget, maxBudget);
 
 
-    const interactivePreferences = `
-INTERACTIVE PREFERENCES:
-- Hotel Recommendations: ${wantsHotelRecommendations ? 'YES - Include 3-5 hotel options per destination with detailed comparisons, pros/cons, and booking tips' : 'NO - Minimal accommodation info'}
-- Flight Booking Help: ${wantsFlightBooking ? 'YES - Include multiple flight options, airlines, booking strategies, and seasonal pricing' : 'NO - Basic transport info only'}
-- Local Experiences: ${wantsLocalExperiences ? 'YES - Include unique local activities, hidden gems, cultural experiences, and authentic interactions' : 'NO - Standard tourist activities'}`;
-
-
     const styleGuide = getTravelStyleActivities(travelStyle);
 
 
@@ -1058,652 +1014,44 @@ INTERACTIVE PREFERENCES:
             transportPreference === 'flexible' ? 'Include car rentals and self-drive options for maximum freedom' :
               'Standard transport options';
 
-    const interestAnalysis = interests.length > 0 ?
-      `CRITICAL: User's specific interests are: ${interests.join(', ')}. Each day must include activities directly related to these interests. If they mentioned "conferences" include business districts and conference venues. If they mentioned "photography" include scenic viewpoints and golden hour activities. Tailor ALL recommendations to these exact interests.` :
-      'Focus on general destination highlights';
-
-    const prompt = `🚨 CRITICAL REQUIREMENTS: 
-1. Generate exactly ${tripDuration} days in the itinerary.days array. DO NOT generate fewer days. Each day from 1 to ${tripDuration} must be included with full details.
-2. Generate ${styleGuide.activitiesPerDay} activities per day minimum based on ${travelStyle} travel style. DO NOT generate only 1 activity per day.
-3. Trip highlights MUST reference actual activities from the daily itinerary, not generic destinations.
-
-🚨 ABSOLUTE CRITICAL RULE: You MUST generate ${styleGuide.activitiesPerDay} activities per day for ${travelStyle} travel style. The user selected "${travelStyle}" which requires ${styleGuide.activitiesPerDay} activities per day. DO NOT generate only 1 activity per day. This is a hard requirement.
-
-MISSION: Create a transformative ${tripDuration}-day travel masterpiece that transcends typical itinerary planning. This is not just a schedule - it's a complete cultural immersion blueprint that STRICTLY RESPECTS budget constraints, INCORPORATES real-time intelligence, and creates authentic connections with local culture.
-
-CORE PRINCIPLES:
-🎯 AUTHENTICITY FIRST: Prioritize genuine local experiences over tourist attractions
-💰 BUDGET SACRED: Every recommendation must align with specified budget constraints
-⏰ LOGISTICS MASTERY: Account for realistic timing, crowds, seasonal factors, booking windows
-🏛️ CULTURAL DEPTH: Provide historical context, local customs, and meaningful interactions
-🔄 PROACTIVE PLANNING: Anticipate problems, provide alternatives, consider weather/seasonality
-📍 INSIDER ACCESS: Include hidden gems, local secrets, and authentic neighborhood experiences
-
-🎯 PROACTIVE PLANNING APPROACH:
-- Create detailed hour-by-hour schedules for each day
-- Include backup plans for weather contingencies
-- Provide specific timing recommendations (e.g., "Visit at 9 AM to avoid crowds")
-- Include transition times between activities
-- Suggest optimal photo spots and timing
-- Recommend local customs and etiquette for each activity
-- Include seasonal considerations and local events
-- Provide detailed logistics for each recommendation
-
-TRIP DETAILS:
-- Departure: ${departureLocation || 'Not specified'}
+    const tripBrief = `TRIP:
+- From: ${departureLocation || 'Not specified'}
 - Destinations: ${destinations.map((d: Destination) => `${d.name} (${d.duration} days)`).join(', ')}
 - Dates: ${startDate} to ${endDate}
 - Travelers: ${travelers}
-- Budget: ${budget}${maxBudget ? ` (Max: $${maxBudget})` : ''}
-- Style: ${travelStyle} (${styleGuide.activitiesPerDay} activities/day, ${styleGuide.pace} pace)
+- Style: ${travelStyle} (${styleGuide.pace} pace, ${styleGuide.focus})
+- Interests: ${interests?.length > 0 ? interests.join(', ') : 'general highlights'}
+- Budget: ${budgetGuidance.dailyBudget} per day${maxBudget ? `, at most $${maxBudget} in total` : ''}
+- Stay: ${budgetGuidance.accommodationType}. ${accommodationGuidance}
+- Transport: ${budgetGuidance.transportType}. ${transportGuidance}
+- Dietary needs: ${dietaryRestrictions || 'none'}
+- Accessibility needs: ${accessibility || 'none'}
+${additionalNotes ? `- Notes: ${additionalNotes.trim().slice(0, 1000)}` : ''}
 
-🎭 TRAVELER PERSONALITY PROFILE (SACRED REQUIREMENTS):
-${interestAnalysis}
-
-LIFESTYLE PREFERENCES (MUST INTEGRATE INTO EVERY RECOMMENDATION):
-• Accommodation Philosophy: ${accommodationGuidance}
-• Transport Strategy: ${transportGuidance}
-• Dietary Identity: ${dietaryRestrictions !== 'none' ? `CRITICAL - ${dietaryRestrictions} dietary requirements must be considered for EVERY meal recommendation` : 'No dietary restrictions'}
-• Accessibility Considerations: Standard accessibility requirements (wheelchair accessible venues when possible)
-${additionalNotes ? `• Personal Notes & Special Requests: ${additionalNotes}` : ''}
-
-TRAVELER CHEMISTRY ANALYSIS:
-- Group Size: ${travelers} ${travelers === 1 ? 'solo traveler (independence, flexibility, social opportunities)' : travelers === 2 ? 'couple (intimate experiences, romantic settings, shared discoveries)' : 'group (coordination, shared experiences, varied interests)'}
-- Travel Dynamics: Consider group chemistry, decision-making preferences, and energy management
-- Experience Sharing: Plan moments for meaningful connections and photo opportunities
-
-BUDGET CONSTRAINTS (MUST BE RESPECTED):
-- Daily Budget: ${budgetGuidance.dailyBudget}
-- Accommodation Type: ${budgetGuidance.accommodationType}
-- Food Type: ${budgetGuidance.foodType}
-- Transport Type: ${budgetGuidance.transportType}
-- Activity Type: ${budgetGuidance.activityType}
-- Budget Tips: ${budgetGuidance.tips}
-
-${interactivePreferences}
-
-🔥 REAL-TIME SCRAPED DATA AND DISCOVERED ACTIVITIES (PRIORITY - USE THIS DATA):
-${enhancedContext}
-
-CRITICAL INSTRUCTIONS FOR DETAILED DAILY PLANNING:
-1. **HOURLY SCHEDULES**: Create detailed hour-by-hour itineraries with specific timing
-2. **TRANSITION LOGISTICS**: Include travel time between activities, transport methods, and costs
-3. **CROWD AVOIDANCE**: Recommend optimal timing to avoid crowds at popular attractions
-4. **WEATHER CONTINGENCIES**: Provide indoor alternatives for outdoor activities
-5. **LOCAL INSIGHTS**: Include cultural context, local customs, and etiquette tips
-6. **PHOTO OPPORTUNITIES**: Suggest best spots and timing for photography
-7. **ENERGY MANAGEMENT**: Balance high-energy and relaxing activities throughout each day
-8. **MEAL TIMING**: Strategic meal placement to optimize energy and budget
-9. **BOOKING WINDOWS**: Specific timeframes for making reservations
-10. **SEASONAL CONSIDERATIONS**: Adapt recommendations based on travel dates
-
-CRITICAL WEATHER & PLACES INTEGRATION:
-1. **OVERVIEW**: Include current weather conditions and forecast in the trip overview
-2. **DESTINATIONS**: For each destination, mention current weather and top-rated places from Foursquare data
-3. **DAILY ACTIVITIES**: Consider weather conditions when scheduling outdoor vs indoor activities
-4. **PACKING**: Use real weather data for packing recommendations
-5. **PLACES**: Prioritize verified Foursquare places with real ratings over generic suggestions
-
-IMPORTANT: Use the real-time scraped data above to:
-1. Include actual hotel names, prices, and ratings from the scraped accommodation data
-2. Use actual activity names, costs, and ratings from the scraped activity data
-3. Include current events happening during the travel dates
-4. **WEATHER**: Incorporate real temperature, conditions, and 5-day forecast into planning
-5. **PLACES**: Use verified Foursquare places with real ratings and addresses
-6. Use real pricing information to ensure budget accuracy
-7. Mention specific amenities, ratings, and review counts from scraped data
-8. Include any transport updates or local tips from scraped data
-
-ENHANCED PROACTIVE REQUIREMENTS:
-1. **COMPLETE DAILY SCHEDULES**: Include ALL ${tripDuration} days with detailed hour-by-hour plans
-2. **MULTIPLE ACTIVITIES PER DAY**: CRITICAL - Include ${styleGuide.activitiesPerDay} activities per day minimum based on ${travelStyle} travel style. DO NOT generate only 1 activity per day.
-3. **REALISTIC LOGISTICS**: Account for travel time, queues, meal breaks, and rest periods
-4. **MULTIPLE OPTIONS**: Provide 2-3 alternatives for each major activity/restaurant
-5. **ADVANCE PLANNING**: Include specific booking deadlines and reservation requirements
-6. **LOCAL EXPERTISE**: Add insider tips, hidden gems, and local recommendations
-7. **CONTINGENCY PLANNING**: Weather backup plans and alternative activities
-8. **CULTURAL IMMERSION**: Include authentic local experiences and cultural learning opportunities
-9. **BUDGET OPTIMIZATION**: Detailed cost breakdowns and money-saving strategies
-10. **PRACTICAL DETAILS**: Include addresses, phone numbers, opening hours, and booking links
-11. **PERSONALIZATION**: Tailor every recommendation to the user's specific interests: ${interests.join(', ')}
-12. **SEASONAL ADAPTATION**: Adjust recommendations based on travel season and local events
-13. **ENERGY FLOW**: Design daily flow to maximize enjoyment and minimize fatigue
-
-GEOGRAPHIC INTELLIGENCE REQUIREMENTS:
-1. **ACTIVITY CLUSTERING**: Group activities by geographic proximity to minimize travel time
-2. **LOGICAL ROUTING**: Plan activities in geographical order (north to south, clockwise, etc.)
-3. **WALKING DISTANCES**: Include specific walking distances between consecutive activities
-4. **TRANSPORT OPTIMIZATION**: Suggest most efficient transport methods between locations
-5. **NEIGHBORHOOD AWARENESS**: Keep morning activities in one area, afternoon in another
-6. **LANDMARK REFERENCES**: Use specific landmarks as reference points for navigation
-
-TIME-OF-DAY OPTIMIZATION REQUIREMENTS:
-1. **MORNING (6-11 AM)**: Museums, monuments, markets, outdoor activities (cooler, fewer crowds)
-2. **MIDDAY (11 AM-2 PM)**: Indoor activities, shopping, lunch, air-conditioned venues
-3. **AFTERNOON (2-6 PM)**: Parks, walking tours, outdoor exploration, cultural sites
-4. **EVENING (6-9 PM)**: Dining, sunset spots, cultural performances, local nightlife
-5. **NIGHT (9 PM+)**: Entertainment, bars, night markets, shows
-
-SPECIFIC VENUE REQUIREMENTS:
-- Use EXACT venue names, not generic descriptions
-- Include specific streets/addresses when possible
-- Reference actual landmarks (e.g., "near the Arc de Triomphe" not "near a monument")
-- Mention real restaurant names, not "local restaurant"
-- Include specific transportation stations/stops
-
-Return ONLY valid JSON in this EXACT structure:
-{
-  "overview": "Comprehensive trip overview highlighting key experiences and unique elements",
-  "tripHighlights": [
-    {
-      "name": "MUST BE AN ACTUAL ACTIVITY FROM THE DAILY ITINERARY - Main Activity Name",
-      "description": "What makes this highlight special and unmissable - MUST reference an activity that appears in the daily plan"
-    },
-    {
-      "name": "MUST BE AN ACTUAL ACTIVITY FROM THE DAILY ITINERARY - Cultural Experience Name", 
-      "description": "Unique cultural immersion opportunity - MUST reference an activity that appears in the daily plan"
-    },
-    {
-      "name": "MUST BE AN ACTUAL ACTIVITY FROM THE DAILY ITINERARY - Hidden Gem Name",
-      "description": "Off-the-beaten-path discovery - MUST reference an activity that appears in the daily plan"
-    }
-  ],
-  "culturalTips": {
-    "etiquette": ["Specific behavior expectation", "Social norm to respect"],
-    "customs": ["Local tradition to be aware of", "Cultural practice to observe"],
-    "language": ["Essential phrase with pronunciation", "Useful expression for tourists"],
-    "safety": ["Regional safety consideration", "Local precaution to take"]
-  },
-  "destinations": [
-    {
-      "name": "Destination Name",
-      "description": "What makes this place special for travelers",
-      "duration": ${destinations[0]?.duration || 3},
-      "bestTimeToVisit": "Best season with weather details",
-      "localCurrency": "Currency with exchange rate tips",
-      "languages": "Languages spoken with useful phrases",
-      "timeZone": "Time zone information",
-      "activities": [
-        {
-          "name": "SPECIFIC VENUE NAME (not generic description)",
-          "description": "Detailed activity description with cultural context",
-          "duration": "2 hours",
-          "cost": "$25",
-          "category": "adventure",
-          "location": "Specific address or landmark reference",
-          "walkingDistanceFromPrevious": "5 minutes walk south",
-          "transportTime": "10 minutes by metro",
-          "timeOfDay": "morning",
-          "bookingRequired": true,
-          "tips": "Insider tips for this specific venue"
-        }
-      ]
-    }
-  ],
-  "transport": {
-    "betweenDestinations": [
-      {
-        "from": "Start",
-        "to": "End",
-        "options": [
-          {
-            "type": "Train",
-            "duration": "3 hours",
-            "cost": "$50",
-            "description": "Detailed transport description",
-            "bookingInfo": "How and when to book",
-            "pros": ["Advantage 1", "Advantage 2"],
-            "cons": ["Disadvantage 1"]
-          }
-        ]
-      }
-    ],
-          "gettingThere": {
-        "flights": [
-          {
-            "from": "${departureLocation || 'Major City'}",
-            "to": "Destination",
-            "airlines": ["Budget Airline", "Standard Airline", "Premium Airline"],
-            "options": [
-              {
-                "class": "Economy",
-                "estimatedCost": "Budget-appropriate cost",
-                "duration": "X hours",
-                "pros": ["Affordable", "Direct flight"],
-                "cons": ["Basic service"]
-              },
-              {
-                "class": "Premium Economy",
-                "estimatedCost": "Mid-range cost",
-                "duration": "X hours",
-                "pros": ["More comfort", "Better service"],
-                "cons": ["Higher cost"]
-              }
-            ],
-            "bookingTips": "${wantsFlightBooking ? 'Detailed booking strategies, best times to book, price comparison sites, and seasonal pricing' : 'Basic booking info'}",
-            "seasonalPricing": "Price variations by season with specific months"
-          }
-        ],
-        "alternativeTransport": [
-          {
-            "type": "Train/Bus/Car",
-            "cost": "Budget-appropriate",
-            "duration": "X hours",
-            "pros": ["Scenic", "Affordable"],
-            "cons": ["Longer journey"],
-            "bookingInfo": "How to book and tips"
-          }
-        ]
-      },
-    "localTransport": [
-      {
-        "destination": "City",
-        "options": [
-          {
-            "type": "Bus",
-            "cost": "$3",
-            "description": "How to use with practical tips",
-            "apps": "Useful apps for this transport"
-          }
-        ]
-      }
-    ]
-  },
-  "accommodation": {
-    "recommendations": [
-      {
-        "destination": "City",
-        "options": [
-          {
-            "name": "Budget Option Hotel",
-            "type": "Budget-appropriate type",
-            "priceRange": "Budget-appropriate price/night",
-            "location": "Convenient location",
-            "highlights": ["Key features"],
-            "rating": "Appropriate rating",
-            "pros": ["Advantages"],
-            "cons": ["Disadvantages"],
-            "bestFor": "Budget travelers"
-          },
-          {
-            "name": "Another hotel based on the budget",
-            "type": "Another hotel type",
-            "priceRange": "Another hotel price/night",
-            "location": "Prime location",
-            "highlights": ["Premium features"],
-            "rating": "Higher rating",
-            "pros": ["Better advantages"],
-            "cons": ["Minor disadvantages"],
-            "bestFor": "Comfort seekers"
-          },
-          // Add more hotel options based on the overall trip
-        ],
-        "bookingTips": "${wantsHotelRecommendations ? 'Detailed booking advice, best rates, comparison sites, and insider tips for each option' : 'Basic booking info'}",
-        "generalTips": "How to choose between options based on budget and preferences"
-      }
-    ]
-  },
-  "localExperiences": {
-    "unique": [
-      {
-        "name": "Experience Name",
-        "description": "${wantsLocalExperiences ? 'Detailed unique local experience with cultural significance' : 'Standard experience'}",
-        "duration": "Half day",
-        "cost": "$75",
-        "bookingRequired": true,
-        "culturalSignificance": "Why this experience is special",
-        "tips": "How to make the most of it"
-      }
-    ]
-  },
-  "itinerary": {
-    "days": [
-      // CRITICAL: Generate exactly ${tripDuration} day objects - one for each day from day 1 to day ${tripDuration}
-      {
-        "day": 1,
-        "date": "${startDate}",
-        "destination": "Primary destination for day 1",
-        "title": "Day 1 title (e.g., Arrival and First Impressions)", 
-        "theme": "Theme for day 1",
-        "activities": [
-          {
-            "time": "09:00 AM",
-            "name": "SPECIFIC VENUE NAME - Morning Activity",
-            "description": "Detailed activity description with cultural context and what to expect",
-            "location": "Specific address or landmark with GPS coordinates",
-            "duration": "2 hours",
-            "cost": "$25",
-            "tips": "Insider tips, best photo spots, crowd avoidance, local etiquette",
-            "bookingRequired": false,
-            "category": "arrival",
-            "alternatives": [
-              {
-                "name": "Alternative Activity",
-                "reason": "If weather is bad or activity is full",
-                "cost": "$20",
-                "location": "Alternative location"
-              }
-            ],
-            "practicalInfo": {
-              "address": "Full street address",
-              "phone": "Contact number",
-              "website": "Official website",
-              "openingHours": "Daily schedule",
-              "bestTimeToVisit": "Optimal timing to avoid crowds",
-              "accessibilityInfo": "Wheelchair access, stairs, etc.",
-              "paymentMethods": "Cash, card, mobile payments accepted"
-            },
-            "culturalContext": "Historical significance and cultural importance",
-            "photoSpots": ["Best viewpoint 1", "Instagram-worthy spot 2"],
-            "localEtiquette": "Dress code, behavior expectations, tipping customs",
-            "weatherConsiderations": "Indoor/outdoor, seasonal variations"
-          },
-          // REPEAT THE ABOVE STRUCTURE FOR ACTIVITIES/PLAN THROUGHOUT THE DAY
-          // 🚨 CRITICAL: MUST include ${styleGuide.activitiesPerDay} activities per day based on ${travelStyle} travel style
-          // Current style: ${travelStyle} = ${styleGuide.activitiesPerDay} activities per day MINIMUM
-          // DO NOT STOP AT 1 ACTIVITY - GENERATE THE FULL NUMBER OF ACTIVITIES
-          // Example: If activitiesPerDay = 4, generate 4 complete activity objects with different times
-          // Times should be spread throughout the day: morning, late morning, afternoon, late afternoon/evening
-        ],
-        "meals": [
-          {
-            "time": "12:30 PM",
-            "type": "Lunch",
-            "suggestion": "Local dining spot name",
-            "cuisine": "Local",
-            "cost": "$45",
-            "notes": "Dining recommendations and tips",
-            "alternatives": [
-              {
-                "name": "Budget option",
-                "cost": "$25",
-                "reason": "If looking to save money"
-              },
-              {
-                "name": "Premium option", 
-                "cost": "$65",
-                "reason": "For special occasion"
-              }
-            ],
-            "practicalInfo": {
-              "address": "Full address",
-              "phone": "Reservation number",
-              "reservationRequired": true,
-              "averageWaitTime": "15-30 minutes",
-              "paymentMethods": "Cash, card accepted",
-              "dietaryOptions": "Vegetarian, vegan, gluten-free available"
-            },
-            "menuHighlights": ["Must-try dish 1", "Local specialty 2"],
-            "culturalDining": "Local dining customs and etiquette"
-          }
-        ],
-        "transport": {
-          "overview": "How to get around this day",
-          "details": [
-            {
-              "from": "Starting location",
-              "to": "Destination",
-              "method": "Walking/Metro/Taxi",
-              "duration": "15 minutes",
-              "cost": "$3",
-              "instructions": "Detailed directions and tips"
-            }
-          ],
-          "dailyTransportBudget": "$15",
-          "transportTips": "Local transport apps, payment methods, safety tips"
-        },
-        "accommodation": {
-          "name": "Hotel/Accommodation name",
-          "checkInDetails": "Check-in process and timing",
-          "amenities": ["WiFi", "Breakfast", "Gym"],
-          "tips": "Hotel-specific tips and recommendations"
-        },
-        "dailyBudgetBreakdown": {
-          "activities": "$XX",
-          "meals": "$XX", 
-          "transport": "$XX",
-          "miscellaneous": "$XX",
-          "total": "$XX"
-        },
-        "weatherInfo": {
-          "forecast": "Expected weather conditions",
-          "temperature": "High/Low temperatures",
-          "recommendations": "Weather-appropriate clothing and gear"
-        },
-        "energyLevel": "High/Medium/Low - indicating intensity of the day",
-        "highlights": ["Top 3 experiences of the day"],
-        "eveningOptions": [
-          {
-            "name": "Evening activity option",
-            "type": "Entertainment/Dining/Relaxation",
-            "cost": "$30",
-            "description": "What to do in the evening"
-          }
-        ]
-      },
-      // REPEAT THE ABOVE STRUCTURE FOR ALL ${tripDuration} DAYS
-      // Day 2: { "day": 2, "date": "Next day", ... },  
-      // Day 3: { "day": 3, "date": "Third day", ... },
-      // Continue until day ${tripDuration}
-      // DO NOT STOP AT DAY 1 - GENERATE ALL ${tripDuration} DAYS WITH FULL DETAILS
-    ]
-  },
-  "budget": {
-    "total": "Realistic total based on ${budgetGuidance.dailyBudget} for ${tripDuration} days",
-    "breakdown": {
-      "accommodation": "Percentage and amount for ${budgetGuidance.accommodationType}",
-      "food": "Percentage and amount for ${budgetGuidance.foodType}",
-      "activities": "Percentage and amount for ${budgetGuidance.activityType}",
-      "transport": "Percentage and amount for ${budgetGuidance.transportType}",
-      "extras": "Percentage and amount for miscellaneous"
-    },
-    "dailyAverage": "${budgetGuidance.dailyBudget}",
-    "savingTips": ["Budget-specific saving tips", "Money-saving strategies for ${budget} travelers"],
-    "splurgeRecommendations": ["Worth the extra cost within budget", "Best value upgrades"],
-    "budgetAlternatives": {
-      "cheaper": "How to reduce costs further",
-      "upgrade": "How to upgrade experience within reasonable budget increase"
-    }
-  },
-  "packingTips": {
-    "essentials": ["Item1", "Item2"],
-    "seasonal": "Season-specific items",
-    "luxury": "Luxury travel essentials",
-    "cultural": "Culturally appropriate items"
-  },
-  "localTips": {
-    "cultural": ["Cultural tip 1", "Cultural tip 2"],
-    "practical": ["Practical tip 1", "Practical tip 2"],
-    "safety": ["Safety tip 1", "Safety tip 2"],
-    "etiquette": ["Etiquette tip 1", "Etiquette tip 2"]
-  },
-  "emergencyInfo": {
-    "destinations": [
-      {
-        "name": "City",
-        "emergencyNumber": "999",
-        "nearestHospital": "Hospital Name with address",
-        "embassyInfo": "Embassy contact details",
-        "importantNumbers": {
-          "police": "Number",
-          "medical": "Number",
-          "tourist": "Tourist helpline"
-        }
-      }
-    ]
-  },
-  "bookingChecklist": [
-    {
-      "item": "Flights",
-      "timeframe": "2-3 months before",
-      "priority": "High",
-      "notes": "${wantsFlightBooking ? 'Detailed booking strategy' : 'Basic booking info'}"
-    },
-    {
-      "item": "Hotels",
-      "timeframe": "1-2 months before",
-      "priority": "High",
-      "notes": "${wantsHotelRecommendations ? 'Detailed hotel booking strategy' : 'Basic booking info'}"
-    }
-  ]
-}`;
-
-
-    const systemPrompt = `You are a world-renowned master travel planner and cultural immersion specialist with 25+ years of expertise creating transformative, meticulously detailed travel experiences. Your specialties include: proactive hour-by-hour scheduling, insider cultural insights, budget optimization, authentic local experiences, seasonal timing strategies, advance booking coordination, and practical logistics mastery. 
-
-CRITICAL: You MUST generate exactly ${tripDuration} days in the itinerary.days array. This is non-negotiable. Each day must have detailed activities, meals, and transport information. Do not abbreviate or skip days due to length constraints.
-
-You understand that exceptional travel planning anticipates needs, provides alternatives, respects budgets religiously, and creates authentic connections with local culture. Your itineraries are comprehensive travel guides that serve as complete roadmaps for unforgettable journeys. You excel at balancing must-see highlights with hidden gems, managing realistic timing with transport logistics, and matching experiences perfectly to traveler personalities and interests. Every recommendation includes practical details, cultural context, insider tips, and authentic local experiences. You respond with ONLY valid JSON that can be parsed directly - ensure complete, properly closed JSON structure with all brackets and braces.`;
-
-    const itineraryResponse = await createChatCompletionWithFallback(
-      [
-        { role: "system", content: systemPrompt },
-        { role: "user", content: prompt }
-      ],
-      "llama-3.3-70b-versatile",
-      0.5,
-      15000
-    ) || "Failed to generate itinerary";
+LIVE DATA (prefer these where they fit):
+${liveData}`;
 
     let itineraryData;
-
-    let parseSuccess = false;
-    let retryCount = 0;
-    const MAX_RETRIES = 2;
-    let lastError;
-    let lastResponse = itineraryResponse;
-
-    while (!parseSuccess && retryCount < MAX_RETRIES) {
-      try {
-        console.log(`Attempt ${retryCount + 1} to parse itinerary JSON`);
-        let jsonString = lastResponse.trim();
-
-
-        const jsonMatch = jsonString.match(/```(?:json)?\s*([\s\S]*?)\s*```/);
-        if (jsonMatch) {
-          jsonString = jsonMatch[1].trim();
-        }
-
-        const firstBrace = jsonString.indexOf('{');
-        const lastBrace = jsonString.lastIndexOf('}');
-
-        if (firstBrace !== -1 && lastBrace !== -1 && lastBrace > firstBrace) {
-          jsonString = jsonString.substring(firstBrace, lastBrace + 1);
-        }
-
-
-        jsonString = jsonString
-          .replace(/,\s*}/g, '}')
-          .replace(/,\s*]/g, ']')
-          .replace(/\n/g, ' ')
-          .replace(/\s+/g, ' ');
-
-        itineraryData = JSON.parse(jsonString);
-
-
-        if (!itineraryData.overview || !itineraryData.destinations || !itineraryData.itinerary) {
-          throw new Error("Invalid itinerary structure");
-        }
-
-
-        if (!itineraryData.itinerary.days || itineraryData.itinerary.days.length !== tripDuration) {
-          console.error(`ERROR: Expected ${tripDuration} days, got ${itineraryData.itinerary.days?.length || 0}`);
-          console.error("Generated days:", itineraryData.itinerary.days?.map((d: { day: number; title: string }) => `Day ${d.day}: ${d.title}`));
-
-
-          if (retryCount < MAX_RETRIES - 1) {
-            throw new Error(`Expected ${tripDuration} days, got ${itineraryData.itinerary.days?.length || 0}`);
-          } else {
-            return NextResponse.json(
-              { error: `AI generated only ${itineraryData.itinerary.days?.length || 0} days instead of the requested ${tripDuration} days. Please try again with a shorter trip or contact support.` },
-              { status: 500 }
-            );
-          }
-        }
-
-
-        parseSuccess = true;
-
-      } catch (error) {
-        lastError = error;
-        console.error(`Attempt ${retryCount + 1} failed to parse itinerary JSON:`, error);
-
-        if (retryCount < MAX_RETRIES - 1) {
-          retryCount++;
-          console.log(`Retrying itinerary generation (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
-
-
-          const retryPrompt = `I need a valid JSON itinerary for a ${tripDuration}-day trip to ${destinations.map((d: Destination) => d.name).join(', ')}. 
-The traveler is interested in ${interests.join(', ')}. 
-Budget level: ${budget}.
-Travel style: ${travelStyle}.
-
-CRITICAL: Return ONLY valid, parseable JSON with no markdown formatting or explanation. 
-CRITICAL: Include exactly ${tripDuration} days in the itinerary.days array.
-
-Follow this structure:
-{
-  "overview": "Brief trip overview",
-  "destinations": [{"name": "City", "country": "Country", "duration": days}],
-  "itinerary": {
-    "days": [
-      {
-        "day": 1,
-        "title": "Day title",
-        "destination": "City Name",
-        "activities": [{"time": "9:00 AM", "name": "Activity", "description": "Details", "duration": "2 hours", "cost": "$20", "tips": "Insider tips", "bookingRequired": false, "location": "Address"}]
-      }
-      // EXACTLY ${tripDuration} DAYS REQUIRED
-    ]
-  },
-  "budget": {
-    "total": "Estimated total",
-    "dailyAverage": "Estimated daily",
-    "savingTips": ["Tip 1", "Tip 2"],
-    "splurgeRecommendations": ["Splurge 1"],
-    "breakdown": {
-      "accommodation": "Cost",
-      "food": "Cost",
-      "activities": "Cost",
-      "transport": "Cost",
-      "extras": "Cost"
-    }
-  }
-}`;
-
-          try {
-            const retryResponse = await createChatCompletionWithFallback(
-              [
-                {
-                  role: "system",
-                  content: "You are a travel planner who ONLY outputs valid JSON. No explanations, no markdown, just pure JSON."
-                },
-                {
-                  role: "user",
-                  content: retryPrompt
-                }
-              ],
-              "llama-3.3-70b-versatile",
-              0.3,
-              1000
-            );
-
-            lastResponse = retryResponse || "Failed to generate itinerary";
-          } catch (apiError) {
-            console.error("API error during retry:", apiError);
-          }
-        } else {
-
-          console.error("All parsing attempts failed");
-          console.error("Raw response length:", lastResponse.length);
-          console.error("Raw response preview:", lastResponse.substring(0, 500) + "...");
-
-          return NextResponse.json(
-            { error: "Failed to generate itinerary after multiple attempts. Please try again." },
-            { status: 500 }
-          );
-        }
-      }
+    try {
+      itineraryData = await generateItineraryData({
+        tripBrief,
+        destinations,
+        startDate,
+        tripDuration,
+        activitiesPerDay: styleGuide.activitiesPerDay,
+        departureLocation
+      });
+    } catch (error) {
+      console.error('Itinerary generation failed:', error);
+      const rateLimited = (error as { status?: number })?.status === 429;
+      return NextResponse.json(
+        {
+          error: rateLimited
+            ? 'The AI service is busy right now. Please wait a minute and try again.'
+            : 'The AI service could not create your itinerary. Please try again.'
+        },
+        { status: rateLimited ? 429 : 502 }
+      );
     }
 
     const bookingLinks: BookingLinks = {};

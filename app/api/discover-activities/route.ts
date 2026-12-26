@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJSONFromResponse } from '@/lib/utils/ai-response-filter';
-import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
+import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
 
-const FIRECRAWL_API_URL = process.env.FIRECRAWL_API_URL ?? 'https://api.firecrawl.dev/v1';
+const FIRECRAWL_API_URL = process.env.FIRECRAWL_API_URL ?? 'https://api.firecrawl.dev/v2';
 const FIRECRAWL_API_KEY = process.env.FIRECRAWL_API_KEY;
 
 async function searchAndScrapeActivities(destination: string, interests: string[]) {
@@ -33,8 +33,8 @@ async function searchAndScrapeActivities(destination: string, interests: string[
         });
         
         const json = await res.json();
-        if (json.success && json.data) {
-          searchResults.push(...json.data.slice(0, 2)); 
+        if (json.success && json.data?.web) {
+          searchResults.push(...json.data.web.slice(0, 2)); 
         }
       } catch (error) {
         console.error('Search error:', error);
@@ -67,7 +67,7 @@ async function searchAndScrapeActivities(destination: string, interests: string[
           scrapedContent.push({
             url: result.url,
             title: result.title,
-            content: scrapeJson.data.markdown.substring(0, 4000) 
+            content: scrapeJson.data.markdown.substring(0, 2000) 
           });
         }
       } catch (error) {
@@ -107,7 +107,7 @@ EXPERTISE AREAS:
 - Interest-specific activity curation for ${interests?.join(', ') || 'general interests'}
 - Practical logistics: pricing, duration, accessibility
 
-TASK: Extract and curate 8-12 unique, bookable activities from the web content below, focusing on experiences that provide authentic local insights and match the specified travel style and interests.
+TASK: Extract and curate 5-6 unique, bookable activities from the web content below, focusing on experiences that provide authentic local insights and match the specified travel style and interests.
 
 CURATION CRITERIA FOR ${destination}:
 ✓ Unique experiences not available elsewhere (destination-specific)
@@ -155,14 +155,14 @@ QUALITY REQUIREMENTS:
 
     const systemMessage = "You are a world-class local destination expert and authentic experience curator with insider knowledge of unique activities, hidden gems, and cultural immersions. You specialize in matching activities to specific travel styles and interests while providing practical booking guidance and insider tips. Your expertise covers advance reservation strategies, pricing realities, seasonal considerations, and authentic local experiences that create lasting memories. You respond with ONLY valid JSON - no explanations, no reasoning, no thinking blocks.";
 
-    const response = await createChatCompletionWithFallback(
+    const response = await createChatCompletion(
       [
         { role: "system", content: systemMessage },
         { role: "user", content: prompt }
       ],
-      "deepseek-r1-distill-llama-70b",
+      AI_MODELS.fast,
       0.4,
-      2000
+      3000
     );
 
     if (!response) {
@@ -184,6 +184,7 @@ QUALITY REQUIREMENTS:
       }
     }
     
+    console.error('No JSON in activities response:', response.slice(0, 200));
     return { activities: [], sources: [] };
   } catch (error) {
     console.error('Error in discoverUniqueActivities:', error);
