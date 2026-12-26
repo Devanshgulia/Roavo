@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
-import { 
-  Plane, MapPin, Heart, Shield, Star, Users, Sparkles, Globe, 
-  ArrowRight, Compass, Calendar, CheckCircle2, ChevronRight,
-  TrendingUp, Clock, Coffee, Camera
+import {
+  Plane, MapPin, Shield, Sparkles, Globe, Compass, Calendar, ChevronRight,
+  TrendingUp, Clock, Camera, CloudSun, MessageSquare, FileDown
 } from 'lucide-react';
 import { getDestImageWFallback } from '@/lib/utils/unsplash';
 import { useRouter } from 'next/navigation';
@@ -99,39 +98,39 @@ export default function HomePage() {
   const features = [
     {
       icon: <Sparkles className="w-6 h-6" />,
-      title: "Intelligent Route Optimization",
-      description: "Smart geographic clustering minimizes transit fatigue and maximizes your daily sightseeing time.",
-      gradient: "from-teal-500 to-emerald-500"
+      title: "Nearby Places Together",
+      description: "Each day groups places in the same area, so you spend less time travelling.",
+      gradient: "from-teal-600 to-cyan-500"
     },
     {
       icon: <Clock className="w-6 h-6" />,
       title: "Time-Paced Day Schedules",
       description: "Balanced morning, afternoon, and evening timelines with realistic durations and insider timing tips.",
-      gradient: "from-cyan-500 to-blue-500"
+      gradient: "from-teal-600 to-cyan-500"
     },
     {
       icon: <TrendingUp className="w-6 h-6" />,
-      title: "Dynamic Budget Intelligence",
-      description: "Tailored cost breakdowns with splurge recommendations and real-time budget saving advice.",
-      gradient: "from-blue-500 to-indigo-500"
+      title: "Budget Breakdown",
+      description: "Estimated costs for your whole trip, with ways to save and what's worth a splurge.",
+      gradient: "from-teal-600 to-cyan-500"
     },
     {
       icon: <Globe className="w-6 h-6" />,
-      title: "Live Booking Link Engine",
-      description: "Instant direct connections to real hotel, flight, car rental, and attraction booking platforms.",
-      gradient: "from-purple-500 to-pink-500"
+      title: "Booking Links",
+      description: "Links to hotel, flight, car rental and activity sites for your destination.",
+      gradient: "from-teal-600 to-cyan-500"
     },
     {
       icon: <Camera className="w-6 h-6" />,
       title: "Hidden Gems & Culture",
       description: "Discover authentic local bistros, scenic viewpoints, and off-the-beaten-path cultural experiences.",
-      gradient: "from-amber-500 to-orange-500"
+      gradient: "from-teal-600 to-cyan-500"
     },
     {
       icon: <Shield className="w-6 h-6" />,
-      title: "Interactive AI Co-Pilot",
-      description: "Fine-tune your itinerary in real-time with an AI assistant that rebalances days and swaps activities instantly.",
-      gradient: "from-emerald-500 to-teal-500"
+      title: "Edit by Chat",
+      description: "Ask for changes in plain words, review them, then apply them to your plan.",
+      gradient: "from-teal-600 to-cyan-500"
     }
   ];
 
@@ -144,7 +143,7 @@ export default function HomePage() {
     {
       number: "02",
       title: "AI Crafts The Blueprint",
-      description: "Our multi-agent planner curates activities, estimates budgets, and plots smart travel routes."
+      description: "Roavo checks the weather, searches the web, then plans each day with estimated costs."
     },
     {
       number: "03",
@@ -171,17 +170,17 @@ export default function HomePage() {
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full glass border border-teal-500/30 text-teal-700 dark:text-teal-300 text-xs sm:text-sm font-semibold mb-8 shadow-sm">
               <span className="flex h-2 w-2 rounded-full bg-teal-500 animate-ping"></span>
               <Sparkles className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-              <span>Next-Generation AI Travel Planning</span>
+              <span>AI Travel Planning</span>
             </div>
 
             {/* Main Headline */}
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-[1.1] mb-6">
-              Design Your Dream Journey in <span className="text-gradient-primary">Seconds</span>
+              Design Your Dream Journey in <span className="text-gradient-primary">Minutes</span>
             </h1>
 
             {/* Subheadline */}
             <p className="text-lg sm:text-xl text-slate-600 dark:text-slate-300 max-w-3xl mx-auto mb-10 leading-relaxed font-normal">
-              Roavo crafts hyper-personalized, multi-day itineraries tailored to your pace, budget, and passions—with interactive maps, real booking links, and smart daily routes.
+              Tell Roavo where you want to go. It plans each day around your pace, budget and interests, with booking links and a PDF you can take along.
             </p>
 
             {/* Interactive Search / Prompt Box */}
@@ -221,24 +220,19 @@ export default function HomePage() {
               ))}
             </div>
 
-            {/* Stat Counters */}
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 pt-6 border-t border-slate-200/70 dark:border-slate-800/80 max-w-4xl mx-auto">
-              <div className="text-center p-3">
-                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">50k+</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Trips Planned</div>
-              </div>
-              <div className="text-center p-3">
-                <div className="text-2xl sm:text-3xl font-extrabold text-teal-600 dark:text-teal-400">120+</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Global Destinations</div>
-              </div>
-              <div className="text-center p-3">
-                <div className="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">4.9 / 5</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Traveler Satisfaction</div>
-              </div>
-              <div className="text-center p-3">
-                <div className="text-2xl sm:text-3xl font-extrabold text-cyan-600 dark:text-cyan-400">100%</div>
-                <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Free & Instant</div>
-              </div>
+            {/* What you get */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 pt-8 border-t border-slate-200/70 dark:border-slate-800/80 max-w-4xl mx-auto">
+              {[
+                { icon: Calendar, label: 'Day-by-day plans' },
+                { icon: CloudSun, label: 'Live weather' },
+                { icon: MessageSquare, label: 'Edit by chat' },
+                { icon: FileDown, label: 'PDF download' }
+              ].map(({ icon: Icon, label }) => (
+                <div key={label} className="flex flex-col items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+                  <Icon className="w-6 h-6 text-teal-600 dark:text-teal-400" />
+                  {label}
+                </div>
+              ))}
             </div>
 
           </div>
@@ -252,13 +246,13 @@ export default function HomePage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 text-xs font-semibold mb-3 border border-cyan-200/60 dark:border-cyan-800/40">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>Handpicked for {month}</span>
+                <span>AI picks for {month}</span>
               </div>
               <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
                 Trending Places to Visit <span className="text-gradient-primary">This {season}</span>
               </h2>
               <p className="text-slate-600 dark:text-slate-400 text-sm sm:text-base mt-2 max-w-2xl">
-                Curated global destinations with optimal weather conditions, vibrant local events, and unforgettable seasonal vibes.
+                Destinations suggested by AI for this time of year.
               </p>
             </div>
             <Link
@@ -308,8 +302,7 @@ export default function HomePage() {
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"></div>
                     
                     {/* Destination Name Badge */}
-                    <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                      <div>
+                    <div className="absolute bottom-3 left-4 right-4">
                         <span className="text-xs font-medium uppercase tracking-wider text-teal-300">
                           {destination.country}
                         </span>
@@ -317,12 +310,6 @@ export default function HomePage() {
                           {destination.name}
                         </h3>
                       </div>
-                      {destination.weather && (
-                        <span className="px-2 py-1 rounded-md bg-white/20 backdrop-blur-md text-[11px] font-semibold text-white">
-                          {destination.weather.split(',')[0]}
-                        </span>
-                      )}
-                    </div>
                   </div>
 
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
@@ -335,6 +322,12 @@ export default function HomePage() {
                         <MapPin className="w-3.5 h-3.5 text-teal-500 shrink-0" />
                         <span className="truncate">{destination.mainAttraction}</span>
                       </div>
+                      {destination.weather && (
+                        <div className="flex items-start gap-2">
+                          <CloudSun className="w-3.5 h-3.5 mt-px text-teal-500 shrink-0" />
+                          <span>{destination.weather.split(',')[0]}</span>
+                        </div>
+                      )}
                     </div>
 
                     <Link
@@ -364,7 +357,7 @@ export default function HomePage() {
               How Roavo Builds Your <span className="text-gradient-primary">Perfect Trip</span>
             </h2>
             <p className="text-slate-600 dark:text-slate-400 text-base mt-3">
-              Forget hours of fragmented tabs and spreadsheet chaos. Everything you need is synthesized in 3 simple steps.
+              Three steps from idea to itinerary.
             </p>
           </div>
 
@@ -394,10 +387,10 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto">
           <div className="text-center max-w-3xl mx-auto mb-16">
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">
-              Engineered For Smarter, Smoother Travel
+              Everything You Need to Plan a Trip
             </h2>
             <p className="text-slate-600 dark:text-slate-400 text-base mt-3">
-              Packed with features designed to take you from daydreaming to departure without stress.
+              From first idea to a plan you can follow.
             </p>
           </div>
 
@@ -437,7 +430,7 @@ export default function HomePage() {
               Ready to Craft Your Next Epic Adventure?
             </h2>
             <p className="text-teal-100 text-base sm:text-lg max-w-xl mx-auto leading-relaxed">
-              No spreadsheets. No guesswork. Just your ideal trip, mapped and organized down to every coffee break and viewpoint.
+              Describe your trip and get a day-by-day plan you can edit and download.
             </p>
             <div className="pt-4 flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link

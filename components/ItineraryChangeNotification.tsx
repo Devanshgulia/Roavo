@@ -100,15 +100,15 @@ export default function ItineraryChangeNotification({
     <div className={`fixed top-6 right-6 z-50 transition-all duration-300 ${
       show ? 'translate-x-0 opacity-100' : 'translate-x-full opacity-0'
     }`}>
-      <div className="bg-white rounded-lg shadow-lg border border-gray-200 p-5 max-w-md">
+      <div className="bg-white dark:bg-slate-900 rounded-lg shadow-lg border border-slate-200 dark:border-slate-700 p-5 max-w-md">
         <div className="flex items-start justify-between mb-3">
           <div className="flex items-center space-x-3">
-            <div className="bg-green-100 p-2 rounded-full">
+            <div className="bg-teal-50 dark:bg-teal-950/60 p-2 rounded-full">
               <CheckCircle className="w-5 h-5 text-green-600" />
             </div>
             <div>
-              <h3 className="font-semibold text-gray-900">Itinerary Updated</h3>
-              <p className="text-sm text-gray-600">{message}</p>
+              <h3 className="font-semibold text-slate-900 dark:text-white">Itinerary Updated</h3>
+              <p className="text-sm text-slate-600 dark:text-slate-400">{message}</p>
             </div>
           </div>
           <button
@@ -116,25 +116,25 @@ export default function ItineraryChangeNotification({
               setShow(false);
               setTimeout(onClose, 300);
             }}
-            className="text-gray-400 hover:text-gray-600 transition-colors"
+            className="text-gray-400 hover:text-slate-600 dark:text-slate-400 transition-colors"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
         {changes.length > 0 && (
-          <div className="border-t border-gray-100 pt-3">
-            <h4 className="text-sm font-semibold text-gray-800 mb-2 flex items-center">
-              <Sparkles className="w-4 h-4 mr-1 text-blue-500" />
+          <div className="border-t border-slate-200 dark:border-slate-700 pt-3">
+            <h4 className="text-sm font-semibold text-slate-800 dark:text-slate-100 mb-2 flex items-center">
+              <Sparkles className="w-4 h-4 mr-1 text-teal-600 dark:text-teal-400" />
               Changes Made:
             </h4>
             <ul className="space-y-2">
               {changes.map((change, index) => (
                 <li 
                   key={index} 
-                  className={`text-sm text-gray-700 flex items-start p-2 rounded-lg transition-all duration-300 ${getChangeClass(change.type)}
-                    ${activeIndex === index ? 'bg-gray-50 border border-gray-200 shadow-sm' : 
-                      highlightedChange === index ? 'bg-gray-50 border border-gray-100' : 'border border-transparent'}
+                  className={`text-sm text-slate-700 dark:text-slate-300 flex items-start p-2 rounded-lg transition-all duration-300 ${getChangeClass(change.type)}
+                    ${activeIndex === index ? 'bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 shadow-sm' : 
+                      highlightedChange === index ? 'bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700' : 'border border-transparent'}
                   `}
                   onClick={() => {
                     if (activeIndex === null) {
@@ -150,42 +150,42 @@ export default function ItineraryChangeNotification({
                       {change.description}
                     </p>
                     {change.affectedDays && (
-                      <p className="text-blue-600 font-medium text-xs mt-1">
+                      <p className="text-teal-600 dark:text-teal-400 font-medium text-xs mt-1">
                         Day{change.affectedDays.length > 1 ? 's' : ''}: {change.affectedDays.join(', ')}
                       </p>
                     )}
                     
                     {(change.before || change.after) && (
-                      <div className={`mt-2 p-2 bg-white rounded border border-gray-100 text-xs
+                      <div className={`mt-2 p-2 bg-white dark:bg-slate-900 rounded border border-slate-200 dark:border-slate-700 text-xs
                         transition-all duration-300 overflow-hidden
                         ${activeIndex === index || highlightedChange === index ? 'max-h-48 opacity-100' : 'max-h-0 opacity-0 border-0'}`}
                       >
                         {change.type === 'modification' && (
                           <>
                             <div className="mb-1">
-                              <span className="text-gray-500 font-medium">Before:</span>
-                              <p className="text-gray-700 bg-red-50/30 rounded p-1 mt-1">{change.before}</p>
+                              <span className="text-slate-500 dark:text-slate-400 font-medium">Before:</span>
+                              <p className="text-slate-700 dark:text-slate-300 bg-red-50/30 rounded p-1 mt-1">{change.before}</p>
                             </div>
-                            <div className="flex items-center my-1 text-blue-400">
-                              <div className="flex-1 h-px bg-blue-100"></div>
+                            <div className="flex items-center my-1 text-teal-600 dark:text-teal-400">
+                              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
                               <ArrowRight className="w-3 h-3 mx-1" />
-                              <div className="flex-1 h-px bg-blue-100"></div>
+                              <div className="flex-1 h-px bg-slate-200 dark:bg-slate-700"></div>
                             </div>
                             <div>
-                              <span className="text-gray-500 font-medium">After:</span>
+                              <span className="text-slate-500 dark:text-slate-400 font-medium">After:</span>
                               <p className="text-teal-700 bg-green-50/30 rounded p-1 mt-1">{change.after}</p>
                             </div>
                           </>
                         )}
                         {change.type === 'addition' && (
                           <div>
-                            <span className="text-gray-500 font-medium">Added:</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">Added:</span>
                             <p className="text-green-700 bg-green-50/30 rounded p-1 mt-1">{change.after}</p>
                           </div>
                         )}
                         {change.type === 'removal' && (
                           <div>
-                            <span className="text-gray-500 font-medium">Removed:</span>
+                            <span className="text-slate-500 dark:text-slate-400 font-medium">Removed:</span>
                             <p className="text-red-700 bg-red-50/30 rounded p-1 mt-1">{change.before}</p>
                           </div>
                         )}
@@ -203,7 +203,7 @@ export default function ItineraryChangeNotification({
                     key={index} 
                     className={`w-2 h-2 mx-1 rounded-full transition-all 
                       ${activeIndex === index || highlightedChange === index ? 
-                        'bg-blue-500 w-3' : 'bg-blue-200'}
+                        'bg-teal-500 w-3' : 'bg-teal-200 dark:bg-teal-900'}
                     `}
                     onClick={() => {
                       setActiveIndex(null);
@@ -216,9 +216,9 @@ export default function ItineraryChangeNotification({
           </div>
         )}
 
-        <div className="mt-3 pt-2 border-t border-gray-100">
+        <div className="mt-3 pt-2 border-t border-slate-200 dark:border-slate-700">
           <div className="flex justify-between items-center">
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               {allChangesShown ? "All changes shown" : "Viewing changes..."}
             </p>
             <button 
@@ -226,7 +226,7 @@ export default function ItineraryChangeNotification({
                 setShow(false);
                 setTimeout(onClose, 300);
               }}
-              className="text-xs font-medium text-blue-500 hover:text-blue-700"
+              className="text-xs font-medium text-teal-600 dark:text-teal-400 hover:text-teal-700"
             >
               Dismiss
             </button>

@@ -40,8 +40,8 @@ export default function Header() {
             <div>
               <div className="flex items-center gap-1.5">
                 <span className="text-2xl font-bold tracking-tight text-gradient-primary">Roavo</span>
-                <span className="px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
-                  AI 2.0
+                <span className="hidden sm:inline px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider rounded-md bg-teal-500/10 text-teal-600 dark:text-teal-400 border border-teal-500/20">
+                  AI
                 </span>
               </div>
               <p className="text-xs text-slate-500 dark:text-slate-400 font-medium -mt-0.5 hidden sm:block">
@@ -102,7 +102,7 @@ export default function Header() {
             {/* CTA button */}
             <Link
               href="/planner"
-              className="hidden lg:inline-flex btn-primary !py-2.5 !px-5 !text-sm group"
+              className="btn-primary max-lg:!hidden !py-2.5 !px-5 !text-sm group"
             >
               <Plane className="w-4 h-4 mr-2 group-hover:-rotate-45 transition-transform duration-300" />
               <span>Plan Trip</span>

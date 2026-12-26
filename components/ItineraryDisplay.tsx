@@ -4,7 +4,7 @@ import { useState, useEffect } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { StructuredItinerary } from '@/types/travel';
 import { getDestinationHeroImage, getActivityThumbnails, optimizeImageUrl, UnsplashImage } from '@/lib/utils/unsplash';
-import { Clock, MapPin, Wallet, Star, Camera, Navigation, Users, Calendar, FileText, Plane } from 'lucide-react';
+import { BedDouble, Calendar, Clock, FileText, Globe, Lightbulb, MapPin, Navigation, Plane, Star, Ticket, Wallet } from 'lucide-react';
 import BookingLinksDisplay from './BookingLinksDisplay';
 import jsPDF from 'jspdf';
 
@@ -24,6 +24,18 @@ interface DestinationImages {
     heroImage: UnsplashImage;
     activityImages: { [activityName: string]: UnsplashImage | null };
   };
+}
+
+// jsPDF's built-in fonts only cover Western European characters. Anything else
+// (the AI likes non-breaking hyphens and arrows) garbles the whole line.
+function toPdfText(text: string): string {
+  return text
+    .replace(/[\u2010\u2011\u2212]/g, '-')
+    .replace(/[\u00A0\u2000-\u200A\u202F]/g, ' ')
+    .replace(/\u2192/g, 'to')
+    .replace(/\u20B9\s*/g, 'Rs ')
+    .replace(/[^\n\x20-\x7E\u00A1-\u00FF\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AC]/g, char =>
+      char.normalize('NFD').replace(/[^\x20-\x7E]/g, ''));
 }
 
 export default function ItineraryDisplay({ 
@@ -204,6 +216,10 @@ export default function ItineraryDisplay({
     setIsGeneratingPDF(true);
     
     try {
+      // Clean every string once, up front, so wrapping is measured on the text that gets printed.
+      const pdfData: StructuredItinerary | null = data ? JSON.parse(toPdfText(JSON.stringify(data))) : null;
+      const pdfDestination = toPdfText(destination);
+
       const pdf = new jsPDF({
         orientation: 'portrait',
         unit: 'mm',
@@ -211,12 +227,12 @@ export default function ItineraryDisplay({
       });
       
       
-      pdf.setFillColor(59, 130, 246); 
+      pdf.setFillColor(13, 148, 136); 
       pdf.rect(0, 0, pdf.internal.pageSize.getWidth(), 25, 'F');
       pdf.setFont('helvetica', 'bold');
       pdf.setTextColor(255, 255, 255);
       pdf.setFontSize(16);
-      pdf.text(`Travel Itinerary: ${destination}`, 10, 10);
+      pdf.text(`Travel Itinerary: ${pdfDestination}`, 10, 10);
       pdf.setFontSize(11);
       pdf.text(`${formatDate(startDate)} to ${formatDate(endDate)}`, 10, 18);
       
@@ -226,25 +242,30 @@ export default function ItineraryDisplay({
       pdf.text('Trip Overview', 10, 35);
       pdf.setFontSize(10);
       
-      if (data) {
-        const splitOverview = pdf.splitTextToSize(data.overview, pdf.internal.pageSize.getWidth() - 20);
+      if (pdfData) {
+        pdf.setFont('helvetica', 'normal');
+        const splitOverview = pdf.splitTextToSize(pdfData.overview, pdf.internal.pageSize.getWidth() - 20);
         pdf.text(splitOverview, 10, 45);
         
         let yPosition = 45 + (splitOverview.length * 5);
         
         
         pdf.setFontSize(14);
-        pdf.text('Destinations', 10, yPosition + 10);
+        pdf.setFont('helvetica', 'bold');
+          pdf.text('Destinations', 10, yPosition + 10);
+          pdf.setFont('helvetica', 'normal');
         yPosition += 15;
         
-        data.destinations.forEach((dest, index) => {
+        pdfData.destinations.forEach((dest, index) => {
           if (yPosition > pdf.internal.pageSize.getHeight() - 30) {
             pdf.addPage();
             yPosition = 20;
           }
           
           pdf.setFontSize(12);
+          pdf.setFont('helvetica', 'bold');
           pdf.text(`${index + 1}. ${dest.name} (${dest.duration} days)`, 10, yPosition);
+          pdf.setFont('helvetica', 'normal');
           yPosition += 5;
           
           pdf.setFontSize(10);
@@ -252,8 +273,9 @@ export default function ItineraryDisplay({
           pdf.text(splitDesc, 10, yPosition);
           yPosition += (splitDesc.length * 5) + 5;
           
-          pdf.text(`Best Time to Visit: ${dest.bestTimeToVisit}`, 10, yPosition);
-          yPosition += 5;
+          const splitBestTime = pdf.splitTextToSize(`Best Time to Visit: ${dest.bestTimeToVisit}`, pdf.internal.pageSize.getWidth() - 20);
+          pdf.text(splitBestTime, 10, yPosition);
+          yPosition += splitBestTime.length * 5;
           pdf.text(`Currency: ${dest.localCurrency}`, 10, yPosition);
           yPosition += 5;
           pdf.text(`Languages: ${dest.languages}`, 10, yPosition);
@@ -264,17 +286,21 @@ export default function ItineraryDisplay({
         pdf.addPage();
         yPosition = 20;
         pdf.setFontSize(14);
-        pdf.text('Daily Itinerary', 10, yPosition);
+        pdf.setFont('helvetica', 'bold');
+          pdf.text('Daily Itinerary', 10, yPosition);
+          pdf.setFont('helvetica', 'normal');
         yPosition += 10;
         
-        data.itinerary.days.forEach(day => {
+        pdfData.itinerary.days.forEach(day => {
           if (yPosition > pdf.internal.pageSize.getHeight() - 40) {
             pdf.addPage();
             yPosition = 20;
           }
           
           pdf.setFontSize(12);
+          pdf.setFont('helvetica', 'bold');
           pdf.text(`Day ${day.day}: ${day.title}`, 10, yPosition);
+          pdf.setFont('helvetica', 'normal');
           yPosition += 5;
           
           pdf.setFontSize(10);
@@ -289,8 +315,9 @@ export default function ItineraryDisplay({
             
             pdf.setFontSize(11);
             pdf.setFont('helvetica', 'bold');
-            pdf.text(`${activity.time} - ${activity.name}`, 10, yPosition);
-            yPosition += 5;
+            const splitName = pdf.splitTextToSize(`${activity.time} - ${activity.name}`, pdf.internal.pageSize.getWidth() - 20);
+            pdf.text(splitName, 10, yPosition);
+            yPosition += splitName.length * 5;
             
             pdf.setFont('helvetica', 'normal');
             pdf.setFontSize(10);
@@ -298,8 +325,9 @@ export default function ItineraryDisplay({
             pdf.text(splitDesc, 10, yPosition);
             yPosition += (splitDesc.length * 5);
             
-            pdf.text(`Location: ${activity.location} | Duration: ${activity.duration} | Cost: ${activity.cost}`, 10, yPosition);
-            yPosition += 5;
+            const splitDetails = pdf.splitTextToSize(`Location: ${activity.location} | Duration: ${activity.duration} | Cost: ${activity.cost}`, pdf.internal.pageSize.getWidth() - 20);
+            pdf.text(splitDetails, 10, yPosition);
+            yPosition += splitDetails.length * 5;
             
             if (activity.tips) {
               const splitTips = pdf.splitTextToSize(`Tip: ${activity.tips}`, pdf.internal.pageSize.getWidth() - 20);
@@ -322,31 +350,33 @@ export default function ItineraryDisplay({
         }
         
         pdf.setFontSize(14);
-        pdf.text('Budget Summary', 10, yPosition);
+        pdf.setFont('helvetica', 'bold');
+          pdf.text('Budget Summary', 10, yPosition);
+          pdf.setFont('helvetica', 'normal');
         yPosition += 10;
         
         pdf.setFontSize(11);
-        pdf.text(`Total Estimated Cost: ${data?.budget?.total || "Not available"}`, 10, yPosition);
+        pdf.text(`Total Estimated Cost: ${pdfData.budget?.total || "Not available"}`, 10, yPosition);
         yPosition += 5;
-        pdf.text(`Daily Average: ${data?.budget?.dailyAverage || "N/A"}`, 10, yPosition);
+        pdf.text(`Daily Average: ${pdfData.budget?.dailyAverage || "N/A"}`, 10, yPosition);
         yPosition += 10;
         
         pdf.text('Breakdown:', 10, yPosition);
         yPosition += 5;
         
         pdf.setFontSize(10);
-        pdf.text(`• Accommodation: ${data.budget?.breakdown?.accommodation || 'N/A'}`, 15, yPosition);
+        pdf.text(`• Accommodation: ${pdfData.budget?.breakdown?.accommodation || 'N/A'}`, 15, yPosition);
         yPosition += 5;
-        pdf.text(`• Food: ${data.budget?.breakdown?.food || 'N/A'}`, 15, yPosition);
+        pdf.text(`• Food: ${pdfData.budget?.breakdown?.food || 'N/A'}`, 15, yPosition);
         yPosition += 5;
-        pdf.text(`• Activities: ${data.budget?.breakdown?.activities || 'N/A'}`, 15, yPosition);
+        pdf.text(`• Activities: ${pdfData.budget?.breakdown?.activities || 'N/A'}`, 15, yPosition);
         yPosition += 5;
-        pdf.text(`• Transport: ${data.budget?.breakdown?.transport || 'N/A'}`, 15, yPosition);
+        pdf.text(`• Transport: ${pdfData.budget?.breakdown?.transport || 'N/A'}`, 15, yPosition);
         yPosition += 5;
-        pdf.text(`• Extras: ${data.budget?.breakdown?.extras || 'N/A'}`, 15, yPosition);
+        pdf.text(`• Extras: ${pdfData.budget?.breakdown?.extras || 'N/A'}`, 15, yPosition);
         
       } else if (typeof itinerary === 'string') {
-        const splitContent = pdf.splitTextToSize(itinerary, pdf.internal.pageSize.getWidth() - 20);
+        const splitContent = pdf.splitTextToSize(toPdfText(itinerary), pdf.internal.pageSize.getWidth() - 20);
         pdf.text(splitContent, 10, 45);
       }
       
@@ -356,7 +386,7 @@ export default function ItineraryDisplay({
         pdf.setPage(i);
         pdf.setFontSize(8);
         pdf.setTextColor(150, 150, 150);
-        pdf.text(`${destination} Travel Itinerary - Page ${i} of ${totalPages}`, pdf.internal.pageSize.getWidth() / 2, pdf.internal.pageSize.getHeight() - 10, { align: 'center' });
+        pdf.text(`${pdfDestination} Travel Itinerary - Page ${i} of ${totalPages}`, pdf.internal.pageSize.getWidth() / 2, pdf.internal.pageSize.getHeight() - 10, { align: 'center' });
       }
       
       pdf.save(`${destination.replace(/\s+/g, '-').toLowerCase()}-itinerary.pdf`);
@@ -429,11 +459,11 @@ export default function ItineraryDisplay({
               <div className="flex items-center gap-4 text-xs sm:text-sm text-white/80">
                 <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md">
                   <Calendar className="w-3.5 h-3.5" />
-                  {data.itinerary.days.length} days
+                  {data.itinerary.days.length} {data.itinerary.days.length === 1 ? 'day' : 'days'}
                 </span>
                 <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md">
                   <MapPin className="w-3.5 h-3.5" />
-                  {data.destinations.length} destinations
+                  {data.destinations.length} {data.destinations.length === 1 ? 'destination' : 'destinations'}
                 </span>
               </div>
             </div>
@@ -469,9 +499,9 @@ export default function ItineraryDisplay({
             { id: 'overview', label: 'Trip Overview', icon: Star },
             { id: 'daily-plan', label: 'Daily Plan', icon: Calendar },
             ...(wantsFlightBooking ? [{ id: 'transport', label: 'Getting There', icon: Navigation }] : []),
-            ...(wantsHotelRecommendations ? [{ id: 'accommodation', label: 'Where to Stay', icon: Users }] : []),
+            ...(wantsHotelRecommendations ? [{ id: 'accommodation', label: 'Where to Stay', icon: BedDouble }] : []),
             { id: 'budget', label: 'Budget', icon: Wallet },
-            { id: 'booking', label: 'Book Now', icon: Camera }
+            { id: 'booking', label: 'Book Now', icon: Ticket }
           ].map(tab => {
             const Icon = tab.icon;
             return (
@@ -493,23 +523,23 @@ export default function ItineraryDisplay({
         {activeTab === 'overview' && (
           <div className="space-y-8">
             
-            <div className="bg-gradient-to-r from-blue-50 to-purple-50 p-6 rounded-xl border border-blue-200">
-              <h3 className="text-2xl font-bold text-gray-900 mb-4">Your Journey Awaits</h3>
-              <p className="text-gray-700 text-lg leading-relaxed">{data.overview}</p>
+            <div className="bg-teal-50/70 dark:bg-teal-950/30 p-6 rounded-xl border border-teal-200 dark:border-teal-900">
+              <h3 className="text-2xl font-bold text-slate-900 dark:text-white mb-4">About this trip</h3>
+              <p className="text-slate-700 dark:text-slate-300 text-lg leading-relaxed">{data.overview}</p>
             </div>
 
             
             {data.tripHighlights && data.tripHighlights.length > 0 && (
               <div>
-                <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
-                  <Star className="w-5 h-5 mr-2 text-yellow-500" />
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center">
+                  <Star className="w-5 h-5 mr-2 text-teal-600 dark:text-teal-400" />
                   Trip Highlights
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                   {data.tripHighlights.map((highlight, index) => (
-                    <div key={index} className="bg-white border border-gray-200 rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow">
-                      <h4 className="text-lg font-bold text-gray-900 mb-3">{highlight.name}</h4>
-                      <p className="text-gray-600">{highlight.description}</p>
+                    <div key={index} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-6 shadow-sm hover:shadow-md transition-shadow">
+                      <h4 className="text-lg font-bold text-slate-900 dark:text-white mb-3">{highlight.name}</h4>
+                      <p className="text-slate-600 dark:text-slate-400">{highlight.description}</p>
                     </div>
                   ))}
                 </div>
@@ -519,34 +549,34 @@ export default function ItineraryDisplay({
             
             {data.culturalTips && (
               <div>
-                <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
-                  <span className="text-2xl mr-2">🌍</span>
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center">
+                  <Globe className="w-5 h-5 mr-2 text-teal-600 dark:text-teal-400" />
                   Cultural Insights
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="bg-white border border-gray-200 rounded-xl p-6">
-                    <h4 className="font-bold text-gray-900 mb-3 flex items-center">
-                      <span className="mr-2">🤝</span>
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                    <h4 className="font-bold text-slate-900 dark:text-white mb-3 flex items-center">
+                      
                       Etiquette & Customs
                     </h4>
                     <ul className="space-y-2">
                       {[...data.culturalTips.etiquette, ...data.culturalTips.customs].map((tip, i) => (
-                        <li key={i} className="text-gray-600 text-sm flex items-start">
-                          <span className="w-2 h-2 bg-blue-400 rounded-full mr-3 mt-2"></span>
+                        <li key={i} className="text-slate-600 dark:text-slate-400 text-sm flex items-start">
+                          <span className="w-2 h-2 bg-teal-500 rounded-full shrink-0 mr-3 mt-2"></span>
                           {tip}
                         </li>
                       ))}
                     </ul>
                   </div>
-                  <div className="bg-white border border-gray-200 rounded-xl p-6">
-                    <h4 className="font-bold text-gray-900 mb-3 flex items-center">
-                      <span className="mr-2">🛡️</span>
+                  <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                    <h4 className="font-bold text-slate-900 dark:text-white mb-3 flex items-center">
+                      
                       Language & Safety
                     </h4>
                     <ul className="space-y-2">
                       {[...data.culturalTips.language, ...data.culturalTips.safety].map((tip, i) => (
-                        <li key={i} className="text-gray-600 text-sm flex items-start">
-                          <span className="w-2 h-2 bg-green-400 rounded-full mr-3 mt-2"></span>
+                        <li key={i} className="text-slate-600 dark:text-slate-400 text-sm flex items-start">
+                          <span className="w-2 h-2 bg-teal-500 rounded-full shrink-0 mr-3 mt-2"></span>
                           {tip}
                         </li>
                       ))}
@@ -558,13 +588,13 @@ export default function ItineraryDisplay({
 
             
             <div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4 flex items-center">
-                <MapPin className="w-5 h-5 mr-2 text-red-500" />
+              <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center">
+                <MapPin className="w-5 h-5 mr-2 text-teal-600 dark:text-teal-400" />
                 Your Destinations
               </h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className={`grid grid-cols-1 ${data.destinations.length > 1 ? 'md:grid-cols-2' : ''} gap-6`}>
                 {data.destinations.map((dest, index) => (
-                  <div key={index} className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
+                  <div key={index} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm hover:shadow-md transition-shadow">
                     {images[dest.name]?.heroImage && !loadingImages && (
                       <div className="h-48 overflow-hidden">
                         <img
@@ -575,24 +605,24 @@ export default function ItineraryDisplay({
                       </div>
                     )}
                     <div className="p-6">
-                      <h4 className="text-xl font-bold text-gray-900 mb-2">{dest.name}</h4>
-                      <p className="text-gray-600 mb-4">{dest.description}</p>
+                      <h4 className="text-xl font-bold text-slate-900 dark:text-white mb-2">{dest.name}</h4>
+                      <p className="text-slate-600 dark:text-slate-400 mb-4">{dest.description}</p>
                       <div className="grid grid-cols-2 gap-4 text-sm">
-                        <div className="flex justify-between">
-                          <span className="font-medium text-gray-700">Duration:</span>
-                          <span>{dest.duration} days</span>
+                        <div>
+                          <span className="block text-slate-500 dark:text-slate-400">Duration</span>
+                          <span className="text-slate-900 dark:text-white">{dest.duration} days</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="font-medium text-gray-700">Best Time:</span>
-                          <span>{dest.bestTimeToVisit}</span>
+                        <div>
+                          <span className="block text-slate-500 dark:text-slate-400">Best Time</span>
+                          <span className="text-slate-900 dark:text-white">{dest.bestTimeToVisit}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="font-medium text-gray-700">Currency:</span>
-                          <span>{dest.localCurrency}</span>
+                        <div>
+                          <span className="block text-slate-500 dark:text-slate-400">Currency</span>
+                          <span className="text-slate-900 dark:text-white">{dest.localCurrency}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="font-medium text-gray-700">Languages:</span>
-                          <span>{dest.languages}</span>
+                        <div>
+                          <span className="block text-slate-500 dark:text-slate-400">Languages</span>
+                          <span className="text-slate-900 dark:text-white">{dest.languages}</span>
                         </div>
                       </div>
                     </div>
@@ -604,155 +634,102 @@ export default function ItineraryDisplay({
         )}
 
         {activeTab === 'daily-plan' && (
-          <div className="space-y-6">
-            <div className="flex items-center justify-between">
-              <h2 className="text-2xl font-bold text-gray-900">Daily Itinerary</h2>
-              
-              
-              <div className="flex space-x-1 overflow-x-auto bg-gray-100 rounded-lg p-1">
-                {data.itinerary.days.map((day) => (
-                  <button
-                    key={day.day}
-                    onClick={() => setActiveDay(day.day)}
-                    className={`px-4 py-2 rounded-md text-sm font-medium transition-all whitespace-nowrap ${
-                      activeDay === day.day
-                        ? 'bg-white text-blue-600 shadow-sm'
-                        : 'text-gray-600 hover:text-gray-800 hover:bg-gray-50'
-                    }`}
-                  >
-                    Day {day.day}
-                  </button>
-                ))}
-              </div>
+          <div>
+            <div className="flex gap-2 overflow-x-auto pb-2 mb-6" role="group" aria-label="Choose a day">
+              {data.itinerary.days.map((day) => (
+                <button
+                  key={day.day}
+                  onClick={() => setActiveDay(day.day)}
+                  aria-pressed={activeDay === day.day}
+                  className={`px-4 py-2 rounded-full text-sm font-medium border whitespace-nowrap transition-colors ${
+                    activeDay === day.day
+                      ? 'bg-teal-600 border-teal-600 text-white'
+                      : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:border-teal-400'
+                  }`}
+                >
+                  Day {day.day}
+                </button>
+              ))}
             </div>
 
-            
             {data.itinerary.days
               .filter(day => day.day === activeDay)
               .map((day) => (
-                <div key={day.day} className="bg-white border border-gray-200 rounded-xl overflow-hidden shadow-sm">
-                  
-                  <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-6 text-white">
-                    <h3 className="text-2xl font-bold">Day {day.day}: {day.title}</h3>
-                    <div className="flex items-center gap-4 mt-2 text-blue-100">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        {day.date}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <MapPin className="w-4 h-4" />
-                        {day.destination}
-                      </span>
-                    </div>
-                  </div>
-                  
-                  
-                  <div className="p-6">
-                    <div className="relative">
-                      
-                      <div className="absolute left-16 top-0 bottom-0 w-0.5 bg-gradient-to-b from-blue-300 to-purple-300"></div>
-                      
-                      <div className="space-y-6">
-                        {day.activities.map((activity, index) => (
-                          <div key={index} className="relative flex items-start space-x-6">
-                            
-                            <div className="flex-shrink-0 relative z-10">
-                              <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white px-3 py-2 rounded-lg text-sm font-medium shadow-lg">
-                                {activity.time}
-                              </div>
-                              
-                              <div className="absolute -right-2 top-1/2 transform -translate-y-1/2 w-4 h-4 bg-white border-2 border-blue-500 rounded-full"></div>
+                <div key={day.day}>
+                  <h3 className="text-2xl font-bold text-slate-900 dark:text-white">{day.title}</h3>
+                  <p className="mt-1 mb-6 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-slate-600 dark:text-slate-400">
+                    <span className="flex items-center gap-1.5"><Calendar className="w-4 h-4" />{formatDate(day.date)}</span>
+                    <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4" />{day.destination}</span>
+                  </p>
+
+                  <ol className="relative ml-2 border-l-2 border-teal-200 dark:border-teal-900 space-y-6">
+                    {day.activities.map((activity, index) => (
+                      <li key={index} className="relative pl-6">
+                        <span className="absolute -left-[9px] top-1 w-4 h-4 rounded-full bg-teal-600 ring-4 ring-white dark:ring-slate-900" />
+                        <p className="mb-2 text-sm font-semibold text-teal-700 dark:text-teal-400">{activity.time}</p>
+                        <div className="flex flex-col sm:flex-row gap-4 p-4 sm:p-5 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+                          <div className="flex-1 min-w-0">
+                            <h4 className="text-lg font-semibold text-slate-900 dark:text-white">{activity.name}</h4>
+                            {activity.location && (
+                              <p className="mt-0.5 flex items-start gap-1 text-sm text-slate-500 dark:text-slate-400">
+                                <MapPin className="w-4 h-4 mt-0.5 shrink-0" />
+                                {activity.location}
+                              </p>
+                            )}
+                            <p className="mt-3 text-slate-700 dark:text-slate-300">{activity.description}</p>
+                            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-2 text-sm text-slate-600 dark:text-slate-400">
+                              {activity.duration && <span className="flex items-center gap-1.5"><Clock className="w-4 h-4" />{activity.duration}</span>}
+                              {activity.cost && <span className="flex items-center gap-1.5"><Wallet className="w-4 h-4" />{activity.cost}</span>}
+                              {activity.bookingRequired && <span className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300"><Ticket className="w-4 h-4" />Book ahead</span>}
                             </div>
-                            
-                            
-                            <div className="flex-1 bg-gray-50 rounded-xl p-6 hover:bg-gray-100 transition-colors">
-                              <div className="flex items-start justify-between mb-3">
-                                <div className="flex-1">
-                                  <h4 className="text-lg font-bold text-gray-900 mb-1">{activity.name}</h4>
-                                  {activity.location && (
-                                    <p className="text-sm text-gray-600 flex items-center mb-2">
-                                      <MapPin className="w-4 h-4 mr-1" />
-                                      {activity.location}
-                                    </p>
-                                  )}
-                                </div>
-                                {images[day.destination]?.activityImages[activity.name] && !loadingImages && (
-                                  <div className="w-20 h-20 rounded-lg overflow-hidden ml-4">
-                                    <img
-                                      src={optimizeImageUrl(images[day.destination].activityImages[activity.name]!, 160, 160)}
-                                      alt={activity.name}
-                                      className="w-full h-full object-cover"
-                                    />
-                                  </div>
-                                )}
-                              </div>
-                              
-                              <p className="text-gray-700 mb-4">{activity.description}</p>
-                              
-                                <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm text-gray-600 mb-4">
-                                  {activity.duration && (
-                                    <div className="flex items-center">
-                                      <Clock className="w-4 h-4 mr-1" />
-                                      {activity.duration}
-                                    </div>
-                                  )}
-                                  {activity.cost && (
-                                    <div className="flex items-center">
-                                      <Wallet className="w-4 h-4 mr-1" />
-                                      {activity.cost}
-                                    </div>
-                                  )}
-                                {activity.bookingRequired && (
-                                  <div className="flex items-center">
-                                    <Camera className="w-4 h-4 mr-1" />
-                                    Booking Required
-                                  </div>
-                                )}
-                              </div>
-                              
-                              {activity.tips && (
-                                <div className="bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded-r">
-                                  <p className="text-yellow-800 text-sm">
-                                    <span className="font-semibold">💡 Tip:</span> {activity.tips}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
+                            {activity.tips && (
+                              <p className="mt-4 flex items-start gap-2 p-3 rounded-lg text-sm bg-amber-50 dark:bg-amber-950/30 text-amber-900 dark:text-amber-200">
+                                <Lightbulb className="w-4 h-4 mt-0.5 shrink-0" />
+                                {activity.tips}
+                              </p>
+                            )}
                           </div>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
+                          {/* No match on Unsplash returns a stock landscape, which would be misleading here. */}
+                          {images[day.destination]?.activityImages[activity.name] && !images[day.destination].activityImages[activity.name]!.id.startsWith('fallback-') && !loadingImages && (
+                            <img
+                              src={optimizeImageUrl(images[day.destination].activityImages[activity.name]!, 320, 240)}
+                              alt=""
+                              className="order-first sm:order-none w-full h-40 sm:w-36 sm:h-28 rounded-xl object-cover shrink-0"
+                            />
+                          )}
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </div>
               ))}
           </div>
         )}
 
-        
         {activeTab === 'transport' && wantsFlightBooking && data?.transport && (
           <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-gray-900 flex items-center">
-              <Navigation className="w-6 h-6 mr-3 text-blue-600" />
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center">
+              <Navigation className="w-6 h-6 mr-3 text-teal-700 dark:text-teal-400" />
               Getting There & Around
             </h2>
             
             
             {data.transport.gettingThere?.flights && data.transport.gettingThere.flights.length > 0 && (
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
-                <h3 className="text-xl font-bold text-blue-900 mb-4 flex items-center">
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4 flex items-center">
                   <Plane className="w-5 h-5 mr-2" />
                   Flight Options
                 </h3>
                 <div className="space-y-4">
                   {data.transport.gettingThere.flights.map((flight, index) => (
-                    <div key={index} className="bg-white rounded-lg p-4 border border-blue-100">
+                    <div key={index} className="bg-white dark:bg-slate-900 rounded-lg p-4 border border-slate-200 dark:border-slate-700">
                       <div className="flex justify-between items-start mb-3">
                         <div>
-                          <h4 className="font-bold text-gray-900">{flight.from} → {flight.to}</h4>
-                          <p className="text-sm text-gray-600">Airlines: {flight.airlines.join(', ')}</p>
+                          <h4 className="font-bold text-slate-900 dark:text-white">{flight.from} → {flight.to}</h4>
+                          <p className="text-sm text-slate-600 dark:text-slate-400">Airlines: {flight.airlines.join(', ')}</p>
                         </div>
                         {flight.estimatedCost && (
-                          <span className="bg-green-100 text-green-800 px-3 py-1 rounded-full text-sm font-medium">
+                          <span className="bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 px-3 py-1 rounded-full text-sm font-medium">
                             {flight.estimatedCost}
                           </span>
                         )}
@@ -761,12 +738,12 @@ export default function ItineraryDisplay({
                       {flight.options && (
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
                           {flight.options.map((option, optionIndex) => (
-                            <div key={optionIndex} className="bg-gray-50 rounded-lg p-4">
-                              <h5 className="font-semibold text-gray-900 mb-2">{option.class}</h5>
-                              <div className="space-y-1 text-sm">
+                            <div key={optionIndex} className="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-4">
+                              <h5 className="font-semibold text-slate-900 dark:text-white mb-2">{option.class}</h5>
+                              <div className="space-y-1 text-sm text-slate-700 dark:text-slate-300">
                                 <div className="flex justify-between">
                                   <span>Cost:</span>
-                                  <span className="font-medium">{option.estimatedCost}</span>
+                                  <span className="font-medium text-right">{option.estimatedCost}</span>
                                 </div>
                                 <div className="flex justify-between">
                                   <span>Duration:</span>
@@ -774,11 +751,11 @@ export default function ItineraryDisplay({
                                 </div>
                               </div>
                               <div className="mt-3">
-                                <div className="text-xs text-green-600 mb-1">Pros:</div>
-                                <ul className="text-xs text-gray-600 space-y-1">
+                                <div className="text-xs text-teal-700 dark:text-teal-400 mb-1">Pros:</div>
+                                <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
                                   {option.pros.map((pro, proIndex) => (
                                     <li key={proIndex} className="flex items-start">
-                                      <span className="text-green-500 mr-1">•</span>
+                                      <span className="text-teal-700 dark:text-teal-400 mr-1">•</span>
                                       {pro}
                                     </li>
                                   ))}
@@ -790,9 +767,9 @@ export default function ItineraryDisplay({
                       )}
                       
                       {flight.bookingTips && (
-                        <div className="mt-4 bg-yellow-50 border-l-4 border-yellow-400 p-3 rounded-r">
-                          <p className="text-yellow-800 text-sm">
-                            <span className="font-semibold">✈️ Booking Tips:</span> {flight.bookingTips}
+                        <div className="mt-4 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg">
+                          <p className="text-amber-900 dark:text-amber-200 text-sm">
+                            <span className="font-semibold">Booking Tips:</span> {flight.bookingTips}
                           </p>
                         </div>
                       )}
@@ -804,25 +781,25 @@ export default function ItineraryDisplay({
 
             
             {data.transport.localTransport && data.transport.localTransport.length > 0 && (
-              <div className="bg-green-50 border border-green-200 rounded-xl p-6">
-                <h3 className="text-xl font-bold text-green-900 mb-4">
-                  🚌 Local Transportation
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4">
+                  Local Transportation
                 </h3>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {data.transport.localTransport.map((transport, index) => (
-                    <div key={index} className="bg-white rounded-lg p-4 border border-green-100">
-                      <h4 className="font-bold text-gray-900 mb-3">{transport.destination}</h4>
+                    <div key={index} className="bg-white dark:bg-slate-900 rounded-lg p-4 border border-slate-200 dark:border-slate-700">
+                      <h4 className="font-bold text-slate-900 dark:text-white mb-3">{transport.destination}</h4>
                       <div className="space-y-3">
                         {transport.options.map((option, optionIndex) => (
-                          <div key={optionIndex} className="bg-gray-50 rounded-lg p-3">
+                          <div key={optionIndex} className="bg-slate-50 dark:bg-slate-800/60 rounded-lg p-3">
                             <div className="flex justify-between items-start mb-2">
-                              <span className="font-medium text-gray-900">{option.type}</span>
-                              <span className="text-green-600 font-medium">{option.cost}</span>
+                              <span className="font-medium text-slate-900 dark:text-white">{option.type}</span>
+                              <span className="text-teal-700 dark:text-teal-400 font-medium">{option.cost}</span>
                             </div>
-                            <p className="text-sm text-gray-600 mb-2">{option.description}</p>
+                            <p className="text-sm text-slate-600 dark:text-slate-400 mb-2">{option.description}</p>
                             {option.apps && (
-                              <p className="text-xs text-blue-600">
-                                📱 Recommended app: {option.apps}
+                              <p className="text-xs text-teal-700 dark:text-teal-400">
+                                Recommended app: {option.apps}
                               </p>
                             )}
                           </div>
@@ -839,50 +816,50 @@ export default function ItineraryDisplay({
         
         {activeTab === 'accommodation' && wantsHotelRecommendations && data?.accommodation?.recommendations && (
           <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-gray-900 flex items-center">
-              <Users className="w-6 h-6 mr-3 text-purple-600" />
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center">
+              <BedDouble className="w-6 h-6 mr-3 text-teal-700 dark:text-teal-400" />
               Where to Stay
             </h2>
             
             <div className="space-y-6">
               {data.accommodation.recommendations.map((rec, index) => (
-                <div key={index} className="bg-purple-50 border border-purple-200 rounded-xl p-6">
-                  <h3 className="text-xl font-bold text-purple-900 mb-4">{rec.destination}</h3>
+                <div key={index} className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4">{rec.destination}</h3>
                   
                   {rec.options ? (
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                       {rec.options.map((option, optionIndex) => (
-                        <div key={optionIndex} className="bg-white border border-purple-100 rounded-lg p-4">
+                        <div key={optionIndex} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4">
                           <div className="flex justify-between items-start mb-3">
-                            <h4 className="font-bold text-gray-900">{option.name}</h4>
+                            <h4 className="font-bold text-slate-900 dark:text-white">{option.name}</h4>
                             {option.rating && (
-                              <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded-full text-xs font-medium">
-                                ⭐ {option.rating}
+                              <span className="bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-200 px-2 py-1 rounded-full text-xs font-medium">
+                                {option.rating}
                               </span>
                             )}
                           </div>
                           
                           <div className="space-y-2 text-sm mb-4">
-                            <div className="flex justify-between">
-                              <span className="text-gray-600">Type:</span>
-                              <span className="font-medium">{option.type}</span>
+                            <div className="flex justify-between gap-3 text-slate-700 dark:text-slate-300">
+                              <span className="text-slate-500 dark:text-slate-400">Type:</span>
+                              <span className="font-medium text-right">{option.type}</span>
                             </div>
-                            <div className="flex justify-between">
-                              <span className="text-gray-600">Price:</span>
-                              <span className="font-medium text-green-600">{option.priceRange}</span>
+                            <div className="flex justify-between gap-3 text-slate-700 dark:text-slate-300">
+                              <span className="text-slate-500 dark:text-slate-400">Price:</span>
+                              <span className="font-medium text-teal-700 dark:text-teal-400">{option.priceRange}</span>
                             </div>
-                            <div className="flex justify-between">
-                              <span className="text-gray-600">Location:</span>
-                              <span className="font-medium">{option.location}</span>
+                            <div className="flex justify-between gap-3 text-slate-700 dark:text-slate-300">
+                              <span className="text-slate-500 dark:text-slate-400">Location:</span>
+                              <span className="font-medium text-right">{option.location}</span>
                             </div>
                           </div>
                           
                           <div className="space-y-3">
                             <div>
-                              <div className="text-xs text-gray-600 mb-1">Highlights:</div>
+                              <div className="text-xs text-slate-600 dark:text-slate-400 mb-1">Highlights:</div>
                               <div className="flex flex-wrap gap-1">
                                 {option.highlights.slice(0, 3).map((highlight, hIndex) => (
-                                  <span key={hIndex} className="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs">
+                                  <span key={hIndex} className="bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 px-2 py-1 rounded text-xs">
                                     {highlight}
                                   </span>
                                 ))}
@@ -890,11 +867,11 @@ export default function ItineraryDisplay({
                             </div>
                             
                             <div>
-                              <div className="text-xs text-green-600 mb-1">Pros:</div>
-                              <ul className="text-xs text-gray-600 space-y-1">
+                              <div className="text-xs text-teal-700 dark:text-teal-400 mb-1">Pros:</div>
+                              <ul className="text-xs text-slate-600 dark:text-slate-400 space-y-1">
                                 {option.pros.slice(0, 2).map((pro, proIndex) => (
                                   <li key={proIndex} className="flex items-start">
-                                    <span className="text-green-500 mr-1">•</span>
+                                    <span className="text-teal-700 dark:text-teal-400 mr-1">•</span>
                                     {pro}
                                   </li>
                                 ))}
@@ -905,22 +882,22 @@ export default function ItineraryDisplay({
                       ))}
                     </div>
                   ) : (
-                    <div className="bg-white border border-purple-100 rounded-lg p-4">
-                      <h4 className="font-bold text-gray-900 mb-2">{rec.name}</h4>
+                    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg p-4">
+                      <h4 className="font-bold text-slate-900 dark:text-white mb-2">{rec.name}</h4>
                       <div className="grid grid-cols-2 gap-4 text-sm mb-3">
-                        <div className="flex justify-between">
-                          <span className="text-gray-600">Type:</span>
+                        <div className="flex justify-between gap-3 text-slate-700 dark:text-slate-300">
+                          <span className="text-slate-500 dark:text-slate-400">Type:</span>
                           <span className="font-medium">{rec.type}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span className="text-gray-600">Price:</span>
-                          <span className="font-medium text-green-600">{rec.priceRange}</span>
+                        <div className="flex justify-between gap-3 text-slate-700 dark:text-slate-300">
+                          <span className="text-slate-500 dark:text-slate-400">Price:</span>
+                          <span className="font-medium text-teal-700 dark:text-teal-400">{rec.priceRange}</span>
                         </div>
                       </div>
                       {rec.highlights && (
                         <div className="flex flex-wrap gap-1">
                           {rec.highlights.map((highlight, hIndex) => (
-                            <span key={hIndex} className="bg-purple-100 text-purple-700 px-2 py-1 rounded text-xs">
+                            <span key={hIndex} className="bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 px-2 py-1 rounded text-xs">
                               {highlight}
                             </span>
                           ))}
@@ -930,9 +907,9 @@ export default function ItineraryDisplay({
                   )}
                   
                   {rec.bookingTips && (
-                    <div className="mt-4 bg-blue-50 border-l-4 border-blue-400 p-3 rounded-r">
-                      <p className="text-blue-800 text-sm">
-                        <span className="font-semibold">🏨 Booking Tips:</span> {rec.bookingTips}
+                    <div className="mt-4 bg-amber-50 dark:bg-amber-950/30 p-3 rounded-lg">
+                      <p className="text-slate-700 dark:text-slate-300 text-sm">
+                        <span className="font-semibold">Booking Tips:</span> {rec.bookingTips}
                       </p>
                     </div>
                   )}
@@ -945,38 +922,38 @@ export default function ItineraryDisplay({
         
         {activeTab === 'budget' && (
           <div className="space-y-6">
-            <h2 className="text-2xl font-bold text-gray-900 flex items-center">
-              <Wallet className="w-6 h-6 mr-3 text-green-600" />
+            <h2 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center">
+              <Wallet className="w-6 h-6 mr-3 text-teal-700 dark:text-teal-400" />
               Budget Breakdown
             </h2>
             
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               
-              <div className="bg-green-50 border border-green-200 rounded-xl p-6">
-                <h3 className="text-xl font-bold text-green-900 mb-4">Total Budget</h3>
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Total Budget</h3>
                 <div className="text-center mb-6">
-                  <div className="text-4xl font-bold text-green-600 mb-2">{data?.budget?.total || "Not available"}</div>
-                  <div className="text-green-700">Daily Average: {data?.budget?.dailyAverage || "N/A"}</div>
+                  <div className="text-4xl font-bold text-teal-700 dark:text-teal-400 mb-2">{data?.budget?.total || "Not available"}</div>
+                  <div className="text-teal-700 dark:text-teal-400">Daily Average: {data?.budget?.dailyAverage || "N/A"}</div>
                 </div>
                 
                 <div className="space-y-3">
                   {data?.budget?.breakdown && Object.entries(data.budget.breakdown).map(([category, amount]) => (
                     <div key={category} className="flex justify-between items-center">
-                      <span className="font-medium text-gray-900 capitalize">{category}:</span>
-                      <span className="text-green-600 font-semibold">{amount}</span>
+                      <span className="font-medium text-slate-900 dark:text-white capitalize">{category}:</span>
+                      <span className="text-teal-700 dark:text-teal-400 font-semibold">{amount}</span>
                     </div>
                   ))}
                 </div>
               </div>
               
               
-              <div className="bg-blue-50 border border-blue-200 rounded-xl p-6">
-                <h3 className="text-xl font-bold text-blue-900 mb-4">💰 Money-Saving Tips</h3>
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Money-Saving Tips</h3>
                 <ul className="space-y-3">
                   {data?.budget?.savingTips?.map((tip, index) => (
                     <li key={index} className="flex items-start">
-                      <span className="w-2 h-2 bg-blue-400 rounded-full mr-3 mt-2"></span>
-                      <span className="text-blue-800 text-sm">{tip}</span>
+                      <span className="w-2 h-2 bg-teal-500 rounded-full shrink-0 mr-3 mt-2"></span>
+                      <span className="text-slate-700 dark:text-slate-300 text-sm">{tip}</span>
                     </li>
                   ))}
                 </ul>
@@ -985,13 +962,13 @@ export default function ItineraryDisplay({
             
             
             {data?.budget?.splurgeRecommendations && (
-              <div className="bg-purple-50 border border-purple-200 rounded-xl p-6">
-                <h3 className="text-xl font-bold text-purple-900 mb-4">✨ Worth the Splurge</h3>
+              <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-700 rounded-xl p-6">
+                <h3 className="text-xl font-bold text-slate-900 dark:text-white mb-4">Worth the Splurge</h3>
                 <ul className="space-y-3">
                   {data.budget.splurgeRecommendations.map((splurge, index) => (
                     <li key={index} className="flex items-start">
-                      <span className="w-2 h-2 bg-purple-400 rounded-full mr-3 mt-2"></span>
-                      <span className="text-purple-800 text-sm">{splurge}</span>
+                      <span className="w-2 h-2 bg-teal-500 rounded-full shrink-0 mr-3 mt-2"></span>
+                      <span className="text-slate-700 dark:text-slate-300 text-sm">{splurge}</span>
                     </li>
                   ))}
                 </ul>
@@ -1010,10 +987,10 @@ export default function ItineraryDisplay({
               />
             ) : (
               <div className="text-center py-12">
-                <div className="text-6xl mb-4">🔗</div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-2">Booking Links Coming Soon</h3>
-                <p className="text-gray-600 max-w-md mx-auto">
-                  We&apos;re generating personalized booking links for your trip.
+                
+                <h3 className="text-xl font-semibold text-slate-900 dark:text-white mb-2">No booking links</h3>
+                <p className="text-slate-600 dark:text-slate-400 max-w-md mx-auto">
+                  Roavo didn&apos;t find booking links for this trip.
                 </p>
               </div>
             )}

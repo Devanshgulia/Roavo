@@ -60,7 +60,7 @@ export default function RootLayout({
         suppressHydrationWarning
       >
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
-          <div className="min-h-screen flex flex-col bg-mesh-light dark:bg-mesh-dark transition-colors duration-300">
+          <div className="min-h-screen flex flex-col bg-mesh-light transition-colors duration-300">
             <Header />
             <main className="flex-1">
               {children}

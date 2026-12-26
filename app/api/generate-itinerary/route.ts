@@ -954,6 +954,7 @@ export async function POST(request: NextRequest) {
             activityType: 'Paid attractions, guided tours, some premium experiences',
             tips: 'Balance comfort with value, book popular restaurants in advance'
           };
+        case 'premium': // the name quick mode uses
         case 'luxury':
           return {
             dailyBudget: '$500+',

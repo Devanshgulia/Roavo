@@ -28,7 +28,7 @@ export default function Footer() {
             <div className="flex items-center space-x-3 pt-2">
               <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-teal-500/10 text-teal-400 border border-teal-500/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-teal-400 mr-2 animate-pulse"></span>
-                AI Core v2.0 Active
+                AI trip planning
               </span>
             </div>
           </div>

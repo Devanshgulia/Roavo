@@ -44,11 +44,41 @@ interface AIChangeDescription {
   type: 'modification' | 'addition' | 'removal';
   description: string;
   affectedDays: number[];
-  before?: string;
-  after?: string;
+  before?: unknown;
+  after?: unknown;
   activityName?: string;
 }
 
+
+type Activity = StructuredItinerary['itinerary']['days'][number]['activities'][number];
+
+const ACTIVITY_FIELDS = ['time', 'name', 'description', 'location', 'duration', 'cost', 'tips'] as const;
+
+// The AI usually returns an activity object, but sometimes only a sentence.
+function toActivityFields(value: unknown): Partial<Activity> {
+  if (typeof value === 'string') return value.trim() ? { description: value } : {};
+  if (!value || typeof value !== 'object') return {};
+
+  const fields: Partial<Activity> = {};
+  for (const key of ACTIVITY_FIELDS) {
+    const field = (value as Record<string, unknown>)[key];
+    if (typeof field === 'string' && field.trim()) fields[key] = field;
+  }
+  return fields;
+}
+
+// The chat shows before/after as text.
+function toText(value: unknown): string {
+  if (typeof value === 'string') return value;
+  return Object.values(toActivityFields(value)).join(' · ');
+}
+
+function toMinutes(time: string): number {
+  const match = time.match(/(\d{1,2}):(\d{2})\s*(AM|PM)?/i);
+  if (!match) return 24 * 60;
+  const hours = match[3] ? (Number(match[1]) % 12) + (match[3].toUpperCase() === 'PM' ? 12 : 0) : Number(match[1]);
+  return hours * 60 + Number(match[2]);
+}
 
 interface SimplifiedItinerary {
   destinations: { name: string, duration: number }[];
@@ -322,13 +352,13 @@ async function handleItineraryModification(
               "type": "modification" | "addition" | "removal",
               "description": "Brief description of what was changed",
               "affectedDays": [day numbers],
-              "before": "Original content (for modifications and removals)",
-              "after": "New content (for modifications and additions)",
-              "activityName": "Name of the affected activity (if applicable)"
+              "before": {"time": "02:00 PM", "name": "", "cost": ""} (for modifications and removals),
+              "after": {"time": "04:00 PM", "name": "", "description": "", "location": "", "duration": "2 hours", "cost": "$10"} (for additions; for modifications only the fields that change),
+              "activityName": "Exact current name of the activity, or the new name for additions"
             }
           ]
           
-          Keep your JSON array clean, simple and properly formatted. Include 4-6 specific changes at most.`
+          Keep your JSON array clean, simple and properly formatted. Make only the changes the user asked for, at most 6. Use one entry per activity, and pick times that don't overlap other activities. Don't add something the day already has, such as a second lunch.`
         },
         {
           role: "user", 
@@ -390,96 +420,33 @@ async function handleItineraryModification(
           
           const day = modifiedItinerary.itinerary.days[dayIndex];
           
-          if (change.type === 'addition' && change.activityName && change.after) {
-            console.log(`Adding activity "${change.activityName}" to day ${dayNum}`);
-            
-            const timeOptions = ['9:00 AM', '10:30 AM', '1:00 PM', '3:30 PM', '6:00 PM', '8:00 PM'];
-            const randomTime = timeOptions[Math.floor(Math.random() * timeOptions.length)];
-            
-            const newActivity = {
-              time: randomTime,
-              name: change.activityName,
-              description: change.after,
+          const activities: Activity[] = day.activities;
+          const activityIndex = change.activityName
+            ? activities.findIndex(activity => activity.name.toLowerCase().includes(change.activityName!.toLowerCase()))
+            : -1;
+          const after = toActivityFields(change.after);
+
+          if (change.type === 'addition' && (after.name || change.activityName)) {
+            activities.push({
+              time: '06:00 PM',
+              name: change.activityName || '',
+              description: change.description,
               location: day.destination,
-              duration: "2 hours", 
-              cost: "Free",
-              tips: "Added based on your request",
-              category: "custom"
-            };
-            
-            day.activities.push(newActivity);
-            
-            day.activities.sort((a: { time?: string }, b: { time?: string }) => {
-              const timeA = a.time || '';
-              const timeB = b.time || '';
-              return timeA.localeCompare(timeB);
+              duration: '2 hours',
+              cost: 'Not estimated',
+              category: 'custom',
+              ...after
             });
-            
-          } else if (change.type === 'removal' && change.activityName) {
-            console.log(`Removing activity "${change.activityName}" from day ${dayNum}`);
-            
-            const activityIndex = day.activities.findIndex((activity: { name: string }) => 
-              activity.name.toLowerCase().includes(change.activityName!.toLowerCase())
-            );
-            
-            if (activityIndex !== -1) {
-              day.activities.splice(activityIndex, 1);
-            } else {
-              console.log(`Activity "${change.activityName}" not found in day ${dayNum}`);
-            }
-            
-          } else if (change.type === 'modification' && change.activityName) {
-            console.log(`Modifying activity "${change.activityName}" on day ${dayNum}`);
-            
-            const activityIndex = day.activities.findIndex((activity: { name: string }) => 
-              activity.name.toLowerCase().includes(change.activityName!.toLowerCase())
-            );
-            
-            if (activityIndex !== -1 && change.after) {
-              const activity = day.activities[activityIndex];
-              
-              
-              if (change.after.includes(':')) {
-                
-                const [newName, newDesc] = change.after.split(':');
-                day.activities[activityIndex].name = newName.trim();
-                if (newDesc) {
-                  day.activities[activityIndex].description = newDesc.trim();
-                }
-              } else if (change.activityName !== activity.name) {
-                
-                day.activities[activityIndex].name = change.activityName;
-                day.activities[activityIndex].description = change.after;
-              } else {
-                
-                day.activities[activityIndex].description = change.after;
-              }
-              
-              
-              if (change.description.toLowerCase().includes('budget') || 
-                  change.description.toLowerCase().includes('cost') ||
-                  change.description.toLowerCase().includes('expensive') ||
-                  change.description.toLowerCase().includes('cheaper')) {
-                
-                if (change.after.toLowerCase().includes('free')) {
-                  day.activities[activityIndex].cost = 'Free';
-                } else if (change.after.toLowerCase().includes('$')) {
-                  
-                  const costMatch = change.after.match(/\$\d+/);
-                  if (costMatch) {
-                    day.activities[activityIndex].cost = costMatch[0];
-                  } else {
-                    day.activities[activityIndex].cost = 'Budget-friendly';
-                  }
-                } else {
-                  day.activities[activityIndex].cost = 'Budget-friendly';
-                }
-              }
-              
-            } else {
-              console.log(`Activity "${change.activityName}" not found in day ${dayNum} for modification`);
-            }
+          } else if (change.type === 'removal' && activityIndex !== -1) {
+            activities.splice(activityIndex, 1);
+          } else if (change.type === 'modification' && activityIndex !== -1) {
+            activities[activityIndex] = { ...activities[activityIndex], ...after };
+          } else {
+            console.log(`Could not apply "${change.description}" to day ${dayNum}`);
+            return;
           }
+
+          activities.sort((x, y) => toMinutes(x.time) - toMinutes(y.time));
         });
       });
       
@@ -514,7 +481,7 @@ async function handleItineraryModification(
       return {
         response: responseText,
         updatedItinerary: modifiedItinerary,
-        changes: changesArray,
+        changes: changesArray.map(change => ({ ...change, before: toText(change.before), after: toText(change.after) })),
         requiresConfirmation: true,
         suggestions
       };

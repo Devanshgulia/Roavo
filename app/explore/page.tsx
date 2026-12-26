@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import Link from 'next/link';
-import { MapPin, Globe, Sparkles, ArrowLeft, Loader2, Search, Compass, Plane } from 'lucide-react';
+import { MapPin, Globe, Sparkles, ArrowLeft, Loader2, Search, Compass, Plane, CloudSun } from 'lucide-react';
 import { getDestImageWFallback } from '@/lib/utils/unsplash';
 
 interface Destination {
@@ -15,6 +15,17 @@ interface Destination {
   imageUrl?: string;
 }
 
+// Destinations have no category, so a filter matches any of these words in the text.
+const TAG_KEYWORDS: Record<string, string[]> = {
+  All: [],
+  Cultural: ['cultur', 'histor', 'temple', 'museum', 'heritage', 'tradition', 'palace', 'shrine', 'festival', 'old town'],
+  Nature: ['natur', 'mountain', 'lake', 'forest', 'national park', 'wildlife', 'waterfall', 'northern lights', 'aurora', 'scenic'],
+  Beaches: ['beach', 'coast', 'island', 'ocean', 'seaside', 'snorkel'],
+  Culinary: ['culinary', 'food', 'cuisine', 'wine', 'market', 'restaurant'],
+  Adventure: ['adventur', 'hik', 'ski', 'trek', 'div', 'surf', 'safari'],
+  Urban: ['urban', 'city', 'skyline', 'nightlife', 'shopping', 'street']
+};
+
 export default function ExplorePage() {
   const [destinations, setDestinations] = useState<Destination[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -26,7 +37,7 @@ export default function ExplorePage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedTag, setSelectedTag] = useState('All');
 
-  const filterTags = ['All', 'Cultural', 'Nature', 'Beaches', 'Culinary', 'Adventure', 'Urban'];
+  const filterTags = Object.keys(TAG_KEYWORDS);
 
   useEffect(() => {
     const fetchInitialDestinations = async () => {
@@ -110,7 +121,7 @@ export default function ExplorePage() {
       if (selectedTag === 'All') return matchesSearch;
       
       const textToSearch = `${dest.description} ${dest.mainAttraction} ${dest.imageKeywords}`.toLowerCase();
-      const matchesTag = textToSearch.includes(selectedTag.toLowerCase());
+      const matchesTag = TAG_KEYWORDS[selectedTag].some(word => textToSearch.includes(word));
       
       return matchesSearch && matchesTag;
     });
@@ -228,8 +239,7 @@ export default function ExplorePage() {
 
                     <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent"></div>
 
-                    <div className="absolute bottom-3 left-3 right-3 flex items-end justify-between">
-                      <div>
+                    <div className="absolute bottom-3 left-4 right-4">
                         <span className="text-xs font-medium uppercase tracking-wider text-teal-300">
                           {destination.country}
                         </span>
@@ -237,12 +247,6 @@ export default function ExplorePage() {
                           {destination.name}
                         </h3>
                       </div>
-                      {destination.weather && (
-                        <span className="px-2 py-1 rounded-md bg-white/20 backdrop-blur-md text-[11px] font-semibold text-white">
-                          {destination.weather.split(',')[0]}
-                        </span>
-                      )}
-                    </div>
                   </div>
 
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
@@ -255,6 +259,12 @@ export default function ExplorePage() {
                         <MapPin className="w-3.5 h-3.5 text-teal-500 shrink-0" />
                         <span className="truncate">{destination.mainAttraction}</span>
                       </div>
+                      {destination.weather && (
+                        <div className="flex items-start gap-2">
+                          <CloudSun className="w-3.5 h-3.5 mt-px text-teal-500 shrink-0" />
+                          <span>{destination.weather.split(',')[0]}</span>
+                        </div>
+                      )}
                     </div>
 
                     <Link

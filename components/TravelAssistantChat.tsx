@@ -1,11 +1,7 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
-import { 
-  Send, Bot, User, Sparkles, Clock, MapPin, DollarSign, 
-  Loader2, CheckCircle, AlertCircle, ArrowRight, Plus, Minus, 
-  Edit, Maximize2, Minimize2, X, MessageSquare
-} from 'lucide-react';
+import { AlertCircle, Bot, CheckCircle, Loader2, Maximize2, Minimize2, Send, User, X } from 'lucide-react';
 import { StructuredItinerary } from '@/types/travel';
 import ItineraryChangeNotification from './ItineraryChangeNotification';
 
@@ -48,7 +44,7 @@ export default function TravelAssistantChat({
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
-      content: `Hello! I'm your AI Travel Concierge. I can help refine your trip to ${itinerary.destinations.map(d => d.name).join(' & ')}. You can ask me to re-balance days, swap activities, find budget alternatives, or add specific spots!`,
+      content: `Hello! I'm your AI trip assistant. I can help refine your trip to ${itinerary.destinations.map(d => d.name).join(' & ')}. You can ask me to re-balance days, swap activities, find budget alternatives, or add specific spots!`,
       timestamp: new Date().toISOString(),
       suggestions: [
         "Make my itinerary less busy",
@@ -156,7 +152,7 @@ export default function TravelAssistantChat({
           setTimeout(() => {
             const confirmationMessage: ChatMessage = {
               role: 'assistant',
-              content: "✅ Your itinerary has been updated! The changes are now reflected in your trip plan.",
+              content: "Your itinerary has been updated! The changes are now reflected in your trip plan.",
               timestamp: new Date().toISOString()
             };
             setMessages(prev => [...prev, confirmationMessage]);
@@ -201,7 +197,7 @@ export default function TravelAssistantChat({
         
         const confirmationMessage: ChatMessage = {
           role: 'assistant',
-          content: "✅ Perfect! I've applied all the changes to your itinerary. Your trip plan has been updated.",
+          content: "Perfect! I've applied all the changes to your itinerary. Your trip plan has been updated.",
           timestamp: new Date().toISOString()
         };
         setMessages(prev => [...prev, confirmationMessage]);
@@ -247,9 +243,8 @@ export default function TravelAssistantChat({
         className="fixed bottom-6 right-6 p-4 rounded-full bg-gradient-to-r from-teal-600 to-cyan-600 text-white shadow-xl shadow-teal-600/30 hover:shadow-2xl hover:scale-105 transition-all duration-300 z-50 flex items-center gap-2 group"
         aria-label="Open AI Concierge"
       >
-        <span className="w-2 h-2 rounded-full bg-emerald-300 animate-ping"></span>
         <Bot className="w-5 h-5" />
-        <span className="text-sm font-semibold pr-1 hidden sm:inline">Ask AI Copilot</span>
+        <span className="text-sm font-semibold pr-1 hidden sm:inline">Edit with AI</span>
       </button>
     );
   }
@@ -258,7 +253,7 @@ export default function TravelAssistantChat({
     <div 
       className={`fixed bottom-6 right-6 bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 
                 flex flex-col z-50 overflow-hidden transition-all duration-300 ease-in-out
-                ${isExpanded ? 'w-[calc(100vw-2rem)] sm:w-[650px] h-[700px]' : 'w-[calc(100vw-2rem)] sm:w-[420px] h-[580px]'}`}
+                ${isExpanded ? 'w-[calc(100vw-2rem)] sm:w-[650px] h-[min(700px,calc(100dvh-3rem))]' : 'w-[calc(100vw-2rem)] sm:w-[420px] h-[min(580px,calc(100dvh-3rem))]'}`}
     >
       {/* Header */}
       <div className="bg-gradient-to-r from-teal-600 to-cyan-600 text-white p-4 flex items-center justify-between shadow-sm">
@@ -268,10 +263,10 @@ export default function TravelAssistantChat({
           </div>
           <div>
             <div className="flex items-center gap-1.5">
-              <h3 className="font-bold text-sm">AI Travel Concierge</h3>
+              <h3 className="font-bold text-sm">Trip assistant</h3>
               <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
             </div>
-            <p className="text-[11px] text-teal-100">Live trip modifier & local advice</p>
+            <p className="text-[11px] text-teal-100">Ask for changes to this trip</p>
           </div>
         </div>
         <div className="flex items-center space-x-1">
@@ -374,7 +369,7 @@ export default function TravelAssistantChat({
           <div className="flex justify-start">
             <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3 flex items-center space-x-2">
               <Loader2 className="w-4 h-4 animate-spin text-teal-600 dark:text-teal-400" />
-              <span className="text-xs text-slate-500 dark:text-slate-400">Consulting AI model...</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400">Working on it…</span>
             </div>
           </div>
         )}
