@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
+import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
 
 export async function GET(request: Request) {
   try {
@@ -44,16 +44,15 @@ export async function GET(request: Request) {
       attempts++;
       
       try {
-        const responseContent = await createChatCompletion(
+        const responseContent = await createChatCompletionWithFallback(
           [
             {
               role: "user",
               content: prompt,
             },
           ],
-          AI_MODELS.fast,
           page === 1 ? 0.5 : 0.7,
-          1024
+          count * 350 // enough room for every destination, or the JSON gets cut off
         );
 
         if (responseContent) {
@@ -81,6 +80,9 @@ export async function GET(request: Request) {
       month,
       page,
       hasMore: true 
+    }, {
+      // Everyone sees the same list, so reuse it for a day instead of calling the AI on every visit
+      headers: { 'Cache-Control': 'public, s-maxage=86400' }
     });
   } catch (error) {
     console.error('Error fetching trending destinations:', error);

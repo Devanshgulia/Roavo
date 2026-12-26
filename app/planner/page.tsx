@@ -285,7 +285,7 @@ function PlannerPageClient() {
         const start = new Date(formData.startDate);
         if (!isNaN(start.getTime())) {
           const endDate = new Date(start);
-          endDate.setDate(endDate.getDate() + totalDays);
+          endDate.setDate(endDate.getDate() + totalDays - 1); // the start date is day 1
 
           const formattedReturnDate = endDate.toISOString().split('T')[0];
 
@@ -428,7 +428,7 @@ function PlannerPageClient() {
         return false;
       }
 
-      const tripDuration = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24));
+      const tripDuration = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
       const plannedDuration = formData.destinations.reduce((sum, dest) => sum + dest.duration, 0);
 
       if (tripDuration < plannedDuration) {

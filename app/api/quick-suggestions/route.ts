@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { extractJSONFromResponse } from '@/lib/utils/ai-response-filter';
-import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
+import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
 
 interface Location {
   name: string;
@@ -81,7 +81,7 @@ QUALITY STANDARDS:
 
     const systemMessage = 'You are a world-renowned travel consultant with deep expertise in global destinations, cultural nuances, and personalized travel planning. Your superpower is translating traveler dreams into perfect destination matches. You understand budget implications, seasonal considerations, visa requirements, and cultural fit. You respond with ONLY valid JSON - no explanations, no reasoning text, no thinking blocks. Your recommendations are precise, personalized, and demonstrate deep understanding of both the traveler and destinations.';
 
-    const aiResponse = await createChatCompletion(
+    const aiResponse = await createChatCompletionWithFallback(
       [
         {
           role: 'system',
@@ -92,7 +92,6 @@ QUALITY STANDARDS:
           content: prompt
         }
       ],
-      AI_MODELS.fast,
       0.7,
       3000
     );

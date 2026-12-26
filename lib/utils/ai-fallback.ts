@@ -17,10 +17,11 @@ export async function createChatCompletion(
   model: AIModel = AI_MODELS.fast,
   temperature: number = 0.7,
   max_tokens: number = 1000,
-  jsonObject: boolean = false
+  jsonObject: boolean = false,
+  maxRetries: number = 4
 ): Promise<string | null> {
   // On a rate limit (429) the SDK waits for the time Groq asks, then retries.
-  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY, maxRetries: 4 });
+  const groq = new Groq({ apiKey: process.env.GROQ_API_KEY, maxRetries });
 
   const response = await groq.chat.completions.create({
     messages,
@@ -32,4 +33,20 @@ export async function createChatCompletion(
   });
 
   return response.choices[0]?.message?.content || null;
+}
+
+// For requests the user is waiting on. Each Groq model has its own daily limit,
+// so if the fast model fails, the main model can usually still answer.
+// Background helpers don't use this, to keep the main model free for itineraries.
+export async function createChatCompletionWithFallback(
+  messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>,
+  temperature: number = 0.7,
+  max_tokens: number = 1000
+): Promise<string | null> {
+  try {
+    return await createChatCompletion(messages, AI_MODELS.fast, temperature, max_tokens, false, 0);
+  } catch (error) {
+    console.error(`${AI_MODELS.fast} failed, trying ${AI_MODELS.main}:`, error);
+    return createChatCompletion(messages, AI_MODELS.main, temperature, max_tokens);
+  }
 }

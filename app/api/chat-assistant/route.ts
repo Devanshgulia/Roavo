@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { StructuredItinerary } from '@/types/travel';
-import { AI_MODELS, createChatCompletion } from '@/lib/utils/ai-fallback';
+import { createChatCompletionWithFallback } from '@/lib/utils/ai-fallback';
 
 function filterThinkingTags(response: string): string {
   
@@ -337,7 +337,7 @@ async function handleItineraryModification(
   
   try {
     
-    const analysisContent = await createChatCompletion(
+    const analysisContent = await createChatCompletionWithFallback(
       [
         {
           role: "system",
@@ -370,7 +370,6 @@ async function handleItineraryModification(
           Only respond with your brief analysis and the JSON array of changes as described.`
         }
       ],
-      AI_MODELS.fast,
       0.3,
       2048
     ) || "";
@@ -459,7 +458,7 @@ async function handleItineraryModification(
     
     Please create a friendly, enthusiastic response explaining these changes in a natural way.`;
       
-      const responseText = await createChatCompletion(
+      const responseText = await createChatCompletionWithFallback(
         [
           {
             role: "system",
@@ -470,7 +469,6 @@ async function handleItineraryModification(
             content: responsePrompt
           }
         ],
-        AI_MODELS.fast,
         0.7,
         300
       ) || "I've analyzed your itinerary and made some changes based on your request. The modified itinerary now includes the adjustments you asked for.";
