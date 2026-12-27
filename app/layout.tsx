@@ -22,7 +22,7 @@ export const viewport: Viewport = {
   maximumScale: 5,
   themeColor: [
     { media: "(prefers-color-scheme: light)", color: "#0d9488" },
-    { media: "(prefers-color-scheme: dark)", color: "#090d16" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1113" },
   ],
 };
 
@@ -56,7 +56,7 @@ export default function RootLayout({
   return (
     <html lang="en" className="scroll-smooth" suppressHydrationWarning>
       <body
-        className={`${geistSans.variable} ${plusJakarta.variable} font-sans antialiased bg-slate-50 dark:bg-[#090d16] text-slate-900 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col`}
+        className={`${geistSans.variable} ${plusJakarta.variable} font-sans antialiased bg-slate-50 dark:bg-night-page text-slate-900 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col`}
         suppressHydrationWarning
       >
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem>

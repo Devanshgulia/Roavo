@@ -3,9 +3,9 @@ import { Compass, Sparkles, Plane, Heart, MapPin } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="bg-slate-900 text-slate-200 border-t border-slate-800 relative overflow-hidden transition-colors">
+    <footer className="bg-slate-900 dark:bg-night-field text-slate-200 border-t border-slate-800 dark:border-night-line relative overflow-hidden transition-colors">
       {/* Background ambient lighting */}
-      <div className="absolute inset-0 pointer-events-none">
+      <div className="absolute inset-0 pointer-events-none dark:hidden">
         <div className="absolute top-0 left-1/4 w-96 h-96 bg-teal-500/5 rounded-full blur-3xl"></div>
         <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-cyan-500/5 rounded-full blur-3xl"></div>
       </div>
@@ -16,13 +16,13 @@ export default function Footer() {
           <div className="md:col-span-2 space-y-4">
             <Link href="/" className="flex items-center space-x-3 group inline-flex">
               <div className="w-10 h-10 rounded-xl bg-gradient-to-tr from-teal-500 to-cyan-400 p-0.5 shadow-md shadow-teal-500/20">
-                <div className="w-full h-full bg-slate-900 rounded-[10px] flex items-center justify-center overflow-hidden">
+                <div className="w-full h-full bg-slate-900 dark:bg-night-card rounded-[10px] flex items-center justify-center overflow-hidden">
                   <img src="/logo.png" alt="Roavo" className="w-7 h-7 object-contain" />
                 </div>
               </div>
               <span className="text-2xl font-bold tracking-tight text-white">Roavo</span>
             </Link>
-            <p className="text-slate-400 text-sm leading-relaxed max-w-sm">
+            <p className="text-slate-400 dark:text-night-muted text-sm leading-relaxed max-w-sm">
               Your intelligent AI travel architect. Plan complex multi-destination trips, optimize daily routes, discover curated local gems, and book in minutes.
             </p>
             <div className="flex items-center space-x-3 pt-2">
@@ -36,7 +36,7 @@ export default function Footer() {
           {/* Quick Links */}
           <div className="space-y-3">
             <h4 className="text-sm font-semibold uppercase tracking-wider text-white">Explore & Plan</h4>
-            <ul className="space-y-2 text-sm text-slate-400">
+            <ul className="space-y-2 text-sm text-slate-400 dark:text-night-muted">
               <li>
                 <Link href="/planner" className="hover:text-teal-400 transition-colors flex items-center gap-1.5">
                   <Plane className="w-3.5 h-3.5 text-teal-400" />
@@ -61,7 +61,7 @@ export default function Footer() {
           {/* Open Source & Community */}
           <div className="space-y-3">
             <h4 className="text-sm font-semibold uppercase tracking-wider text-white">Community & Source</h4>
-            <ul className="space-y-2 text-sm text-slate-400">
+            <ul className="space-y-2 text-sm text-slate-400 dark:text-night-muted">
               <li>
                 <a
                   href="https://github.com/Devanshgulia/Roavo"
@@ -91,7 +91,7 @@ export default function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="border-t border-slate-800 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
+        <div className="border-t border-slate-800 dark:border-night-line pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500 dark:text-night-muted">
           <p>© {new Date().getFullYear()} Roavo. Built with modern AI, Next.js & Tailwind CSS.</p>
           <div className="flex items-center space-x-1">
             <span>Crafted with</span>

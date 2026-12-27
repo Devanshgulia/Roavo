@@ -2,6 +2,19 @@
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* Dark mode colours. Each layer is lighter than the one it sits on.
+   Use them as dark:bg-night-card, dark:border-night-line, dark:text-night-soft... */
+@theme static {
+  --color-night-page: #0e1113;
+  --color-night-card: #171b1e;
+  --color-night-inner: #1f2428;
+  --color-night-field: #121618;
+  --color-night-line: #30373c;
+  --color-night-edge: #5c666c;
+  --color-night-soft: #d3d8db;
+  --color-night-muted: #a8b0b5;
+}
+
 @layer base {
   :root {
     --primary: #0d9488;
@@ -21,7 +34,7 @@
     --primary-dark: #0d9488;
     --primary-gradient: linear-gradient(135deg, #14b8a6 0%, #38bdf8 100%);
     --secondary-gradient: linear-gradient(135deg, #60a5fa 0%, #a78bfa 100%);
-    --surface-glass: rgba(15, 23, 42, 0.75);
+    --surface-glass: rgba(14, 17, 19, 0.88);
     --surface-glass-border: rgba(255, 255, 255, 0.08);
     --glow-color: rgba(20, 184, 166, 0.2);
   }
@@ -73,12 +86,9 @@ body {
 }
 
 .dark .bg-mesh-light {
-  background-color: #090d16;
-  background-image: 
-    radial-gradient(at 0% 0%, rgba(13, 148, 136, 0.15) 0px, transparent 50%),
-    radial-gradient(at 100% 0%, rgba(6, 182, 212, 0.12) 0px, transparent 50%),
-    radial-gradient(at 100% 100%, rgba(99, 102, 241, 0.1) 0px, transparent 50%),
-    radial-gradient(at 0% 100%, rgba(20, 184, 166, 0.12) 0px, transparent 50%);
+  background-color: var(--color-night-page);
+  background-image: radial-gradient(900px 420px at 50% 0, rgba(20, 184, 166, 0.09), transparent);
+  background-repeat: no-repeat;
 }
 
 /* Glassmorphism */
@@ -98,8 +108,8 @@ body {
 }
 
 .dark .glass-card {
-  background: rgba(15, 23, 42, 0.75);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: var(--color-night-card);
+  border: 1px solid var(--color-night-line);
   box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.3);
 }
 
@@ -181,9 +191,9 @@ body {
 }
 
 .dark .btn-secondary {
-  background: rgba(30, 41, 59, 0.8);
-  color: #e2e8f0;
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--color-night-inner);
+  color: #f1f3f4;
+  border-color: var(--color-night-edge);
 }
 
 .btn-secondary:hover {
@@ -193,8 +203,8 @@ body {
 }
 
 .dark .btn-secondary:hover {
-  background: rgba(51, 65, 85, 0.9);
-  border-color: rgba(255, 255, 255, 0.2);
+  background: var(--color-night-line);
+  border-color: var(--color-night-muted);
 }
 
 /* Interactive Inputs */
@@ -249,9 +259,9 @@ body {
 }
 
 .dark .form-input {
-  color: #f1f5f9;
-  background: #0f172a;
-  border-color: #334155;
+  color: #f1f3f4;
+  background: var(--color-night-field);
+  border-color: var(--color-night-edge);
   color-scheme: dark;
 }
 
@@ -264,13 +274,33 @@ body {
 }
 
 .dark .form-label {
-  color: #cbd5e1;
+  color: var(--color-night-soft);
 }
 
 .btn-primary:disabled {
   opacity: 0.5;
   cursor: not-allowed;
   transform: none;
+}
+
+/* Darker gradient than --primary-gradient, so white text stays readable */
+.dark .btn-primary {
+  background: linear-gradient(135deg, #0f766e 0%, #0e7490 100%);
+  box-shadow: none;
+}
+
+.dark .btn-primary:disabled {
+  background: var(--color-night-line);
+  color: var(--color-night-muted);
+  opacity: 1;
+}
+
+.dark .form-input::placeholder {
+  color: var(--color-night-muted);
+}
+
+.dark .form-input:focus {
+  border-color: #2dd4bf;
 }
 
 /* Animations */
@@ -303,7 +333,7 @@ body {
 }
 
 .dark .skeleton-shimmer {
-  background-color: #1e293b;
+  background-color: var(--color-night-inner);
 }
 
 .skeleton-shimmer::after {
@@ -384,11 +414,9 @@ body {
 }
 
 .dark .card-elevated {
-  background: rgba(15, 23, 42, 0.9);
-  border-color: rgba(255, 255, 255, 0.06);
-  box-shadow:
-    0 1px 3px rgba(0, 0, 0, 0.2),
-    0 4px 12px rgba(0, 0, 0, 0.3);
+  background: var(--color-night-card);
+  border-color: var(--color-night-line);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
 }
 
 /* Step tracker states */

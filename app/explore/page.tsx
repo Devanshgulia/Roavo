@@ -130,7 +130,7 @@ export default function ExplorePage() {
   return (
     <div className="min-h-screen pb-24">
       {/* Top Banner Header */}
-      <section className="relative pt-12 pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200/70 dark:border-slate-800/80 bg-gradient-to-b from-teal-500/5 via-cyan-500/5 to-transparent">
+      <section className="relative pt-12 pb-16 px-4 sm:px-6 lg:px-8 border-b border-slate-200/70 dark:border-night-line bg-gradient-to-b from-teal-500/5 via-cyan-500/5 to-transparent dark:bg-none">
         <div className="max-w-7xl mx-auto">
           <Link
             href="/"
@@ -148,7 +148,7 @@ export default function ExplorePage() {
             <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white">
               Explore Trending Destinations
             </h1>
-            <p className="text-sm sm:text-base text-slate-600 dark:text-slate-400">
+            <p className="text-sm sm:text-base text-slate-600 dark:text-night-muted">
               Discover top global hotspots with peak seasonal weather, iconic attractions, and ready-to-customize AI trip itineraries.
             </p>
           </div>
@@ -162,7 +162,7 @@ export default function ExplorePage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Search city, country, or keyword..."
-                className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 shadow-sm"
+                className="w-full pl-10 pr-4 py-2.5 rounded-full bg-white dark:bg-night-card border border-slate-200 dark:border-night-line text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-teal-500/30 focus:border-teal-500 shadow-sm"
               />
             </div>
 
@@ -174,8 +174,8 @@ export default function ExplorePage() {
                   onClick={() => setSelectedTag(tag)}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-medium transition-all ${
                     selectedTag === tag
-                      ? 'bg-teal-600 text-white shadow-sm'
-                      : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border border-slate-200/80 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800'
+                      ? 'bg-teal-600 dark:bg-teal-700 text-white shadow-sm'
+                      : 'bg-white dark:bg-night-card text-slate-600 dark:text-night-soft border border-slate-200/80 dark:border-night-line hover:bg-slate-100 dark:hover:bg-night-line'
                   }`}
                 >
                   {tag}
@@ -191,7 +191,7 @@ export default function ExplorePage() {
         {isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div key={i} className="rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden bg-white dark:bg-slate-900">
+              <div key={i} className="rounded-2xl border border-slate-200 dark:border-night-line overflow-hidden bg-white dark:bg-night-card">
                 <div className="h-52 skeleton-shimmer"></div>
                 <div className="p-5 space-y-3">
                   <div className="h-5 w-3/4 skeleton-shimmer rounded"></div>
@@ -202,10 +202,10 @@ export default function ExplorePage() {
             ))}
           </div>
         ) : filteredDestinations.length === 0 ? (
-          <div className="text-center py-20 bg-white/50 dark:bg-slate-900/50 rounded-2xl border border-slate-200/60 dark:border-slate-800/60 p-8">
+          <div className="text-center py-20 bg-white/50 dark:bg-night-card rounded-2xl border border-slate-200/60 dark:border-night-line p-8">
             <Compass className="w-12 h-12 text-slate-400 mx-auto mb-3" />
             <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-1">No destinations found</h3>
-            <p className="text-sm text-slate-500 dark:text-slate-400 mb-6">
+            <p className="text-sm text-slate-500 dark:text-night-muted mb-6">
               Try adjusting your search keywords or choosing &quot;All&quot; categories.
             </p>
             <button
@@ -223,7 +223,7 @@ export default function ExplorePage() {
                   key={index}
                   className="glass-card glass-card-hover rounded-2xl overflow-hidden flex flex-col group"
                 >
-                  <div className="h-52 relative overflow-hidden bg-slate-100 dark:bg-slate-800">
+                  <div className="h-52 relative overflow-hidden bg-slate-100 dark:bg-night-inner">
                     {destination.imageUrl ? (
                       <img
                         src={destination.imageUrl}
@@ -250,11 +250,11 @@ export default function ExplorePage() {
                   </div>
 
                   <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
-                    <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 line-clamp-2 leading-relaxed">
+                    <p className="text-xs sm:text-sm text-slate-600 dark:text-night-soft line-clamp-2 leading-relaxed">
                       {destination.description}
                     </p>
 
-                    <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-2 text-xs text-slate-500 dark:text-slate-400">
+                    <div className="pt-2 border-t border-slate-100 dark:border-night-line space-y-2 text-xs text-slate-500 dark:text-night-muted">
                       <div className="flex items-center gap-2">
                         <MapPin className="w-3.5 h-3.5 text-teal-500 shrink-0" />
                         <span className="truncate">{destination.mainAttraction}</span>
@@ -269,7 +269,7 @@ export default function ExplorePage() {
 
                     <Link
                       href={`/planner?destination=${encodeDestination(destination)}`}
-                      className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-center text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-950/50 hover:bg-teal-600 hover:text-white dark:hover:bg-teal-500 dark:hover:text-slate-950 border border-teal-200 dark:border-teal-800/60 transition-all duration-200 flex items-center justify-center gap-1.5"
+                      className="w-full py-2.5 px-4 rounded-xl text-xs font-semibold text-center text-teal-700 dark:text-teal-300 bg-teal-50 dark:bg-teal-400/10 hover:bg-teal-600 hover:text-white dark:hover:bg-teal-500 dark:hover:text-slate-950 border border-teal-200 dark:border-teal-400/25 transition-all duration-200 flex items-center justify-center gap-1.5"
                     >
                       <Plane className="w-3.5 h-3.5" />
                       <span>Plan Trip to {destination.name}</span>

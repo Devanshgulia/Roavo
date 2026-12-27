@@ -826,7 +826,7 @@ This quick mode now includes the same comprehensive data gathering as detailed m
       {heading && (
         <div className="text-center mb-8">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white">{heading.title}</h1>
-          <p className="mt-2 text-slate-600 dark:text-slate-400 max-w-2xl mx-auto">{heading.subtitle}</p>
+          <p className="mt-2 text-slate-600 dark:text-night-muted max-w-2xl mx-auto">{heading.subtitle}</p>
         </div>
       )}
 
@@ -891,20 +891,20 @@ This quick mode now includes the same comprehensive data gathering as detailed m
                     ? selectedLocations.filter(sel => sel.name !== location.name)
                     : [...selectedLocations, location])}
                   className={`p-5 rounded-2xl border text-left flex flex-col transition-colors ${isSelected
-                    ? 'border-teal-500 ring-1 ring-teal-500 bg-teal-50/70 dark:bg-teal-950/40'
-                    : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-300 dark:hover:border-teal-700'
+                    ? 'border-teal-500 ring-1 ring-teal-500 bg-teal-50/70 dark:bg-teal-400/15'
+                    : 'border-slate-200 dark:border-night-line bg-white dark:bg-night-card hover:border-teal-300 dark:hover:border-teal-700'
                     }`}
                 >
                   <span className="flex items-start justify-between gap-3">
                     <span>
                       <span className="block text-lg font-semibold text-slate-900 dark:text-white">{location.name}</span>
-                      <span className="block text-sm text-slate-500 dark:text-slate-400">{location.country} · {location.duration} {location.duration === 1 ? 'day' : 'days'}</span>
+                      <span className="block text-sm text-slate-500 dark:text-night-muted">{location.country} · {location.duration} {location.duration === 1 ? 'day' : 'days'}</span>
                     </span>
-                    <span className={`w-6 h-6 shrink-0 rounded-full border flex items-center justify-center ${isSelected ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300 dark:border-slate-600'}`}>
+                    <span className={`w-6 h-6 shrink-0 rounded-full border flex items-center justify-center ${isSelected ? 'bg-teal-600 border-teal-600 text-white' : 'border-slate-300 dark:border-night-edge'}`}>
                       {isSelected && <Check className="w-3.5 h-3.5" strokeWidth={3} />}
                     </span>
                   </span>
-                  <span className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">{location.reason}</span>
+                  <span className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-night-soft">{location.reason}</span>
                 </button>
               );
             })}
@@ -1077,9 +1077,9 @@ This quick mode now includes the same comprehensive data gathering as detailed m
                     />
 
                     {activeLocationIndex === index && (locationSuggestions.length > 0 || isSearchingLocation) && (
-                      <div className="absolute z-40 w-full mt-1 rounded-xl overflow-hidden bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-lg text-sm text-slate-700 dark:text-slate-200">
+                      <div className="absolute z-40 w-full mt-1 rounded-xl overflow-hidden bg-white dark:bg-night-inner border border-slate-200 dark:border-night-line shadow-lg text-sm text-slate-700 dark:text-night-soft">
                         {isSearchingLocation ? (
-                          <div className="px-4 py-3 flex items-center text-slate-500 dark:text-slate-400">
+                          <div className="px-4 py-3 flex items-center text-slate-500 dark:text-night-muted">
                             <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                             Searching…
                           </div>
@@ -1093,7 +1093,7 @@ This quick mode now includes the same comprehensive data gathering as detailed m
                                   updateDestination(index, 'name', suggestion.place_name);
                                   setActiveLocationIndex(null);
                                 }}
-                                className="px-4 py-3 cursor-pointer hover:bg-teal-50 dark:hover:bg-slate-800"
+                                className="px-4 py-3 cursor-pointer hover:bg-teal-50 dark:hover:bg-night-line"
                               >
                                 {suggestion.place_name}
                               </li>
@@ -1219,7 +1219,7 @@ This quick mode now includes the same comprehensive data gathering as detailed m
             </div>
 
             {loadingSuggestions && (
-              <p className="flex items-center mt-6 text-sm text-slate-500 dark:text-slate-400">
+              <p className="flex items-center mt-6 text-sm text-slate-500 dark:text-night-muted">
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                 Finding ideas for {formData.destinations.map(d => d.name).join(', ')}…
               </p>
@@ -1237,12 +1237,12 @@ This quick mode now includes the same comprehensive data gathering as detailed m
                         aria-pressed={isSelected}
                         onClick={() => handleInterestChange(suggestion.name, !isSelected)}
                         className={`p-4 rounded-2xl border text-left transition-colors ${isSelected
-                          ? 'border-teal-500 ring-1 ring-teal-500 bg-teal-50/70 dark:bg-teal-950/40'
-                          : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:border-teal-300 dark:hover:border-teal-700'
+                          ? 'border-teal-500 ring-1 ring-teal-500 bg-teal-50/70 dark:bg-teal-400/15'
+                          : 'border-slate-200 dark:border-night-line bg-white dark:bg-night-inner hover:border-teal-300 dark:hover:border-teal-700'
                           }`}
                       >
                         <span className="block font-medium text-slate-900 dark:text-white">{suggestion.name}</span>
-                        <span className="block text-sm text-slate-500 dark:text-slate-400">{suggestion.description}</span>
+                        <span className="block text-sm text-slate-500 dark:text-night-muted">{suggestion.description}</span>
                       </button>
                     );
                   })}
